@@ -696,3 +696,275 @@ def process_video_feature(
     }
     out_json.write_text(json.dumps(result, indent=2), encoding='utf-8')
     return result
+
+
+class LiveFeatureProcessor:
+    """Stateful per-frame GPU processor for live Webcam and RTSP streams.
+
+    Supports hot-swapping features/options mid-stream and resetting state
+    (Verify reference face, FAISS enrolled identities, BYTETracker IDs).
+    """
+
+    def __init__(self, service: Any, feature: str = 'detect', options: dict[str, Any] | None = None) -> None:
+        self.service = service
+        self.feature = 'detect'
+        self.options: dict[str, Any] = {}
+        self._detector: Any = None
+        self._task_model: Any = None
+        self._recognizer: Any = None
+        self._tracker: BYTETracker | None = None
+        self._blurrer: BlurFace | None = None
+        self._faiss_store: FAISS | None = None
+        self._enrolled_people: list[dict[str, Any]] = []
+        self._ref_embedding: np.ndarray | None = None
+        self._ref_thumb: np.ndarray | None = None
+        self._unique_tracks: set[int] = set()
+        self.configure(feature, options or {})
+
+    def configure(self, feature: str, options: dict[str, Any] | None = None) -> None:
+        """Hot-swap the active feature and options without restarting the stream."""
+        feat = feature.strip().lower()
+        opts = dict(options or {})
+        self.feature = feat
+        self.options = opts
+
+        self._detector = self.service.get_detector(opts.get('model') if feat == 'detect' else None)
+        self._task_model = None
+        self._recognizer = None
+        self._blurrer = None
+
+        if feat == 'detect':
+            pass
+        elif feat == 'landmarks':
+            self._task_model = self.service.get_model(str(opts.get('model', 'landmark106')).lower())
+        elif feat == 'facemesh':
+            self._task_model = self.service.get_model('facemesh')
+        elif feat == 'quality':
+            self._task_model = self.service.get_model('quality')
+        elif feat == 'parse':
+            self._task_model = self.service.get_model('bisenet')
+        elif feat == 'segment':
+            self._task_model = self.service.get_model('xseg')
+        elif feat == 'matting':
+            self._task_model = self.service.get_model(str(opts.get('model', 'modnet')).lower())
+        elif feat == 'headpose':
+            self._task_model = self.service.get_model('headpose')
+        elif feat == 'gaze':
+            self._task_model = self.service.get_model('gaze')
+        elif feat == 'demographics':
+            self._task_model = self.service.get_model(str(opts.get('model', 'fairface')).lower())
+        elif feat == 'emotion':
+            self._task_model = self.service.get_model('emotion')
+        elif feat == 'facestate':
+            self._task_model = self.service.get_model('face_state')
+        elif feat == 'spoofing':
+            self._task_model = self.service.get_model('spoofing')
+        elif feat == 'verify':
+            self._recognizer = self.service.get_recognizer(opts.get('model'))
+        elif feat == 'vector_store':
+            self._recognizer = self.service.get_recognizer(opts.get('model'))
+            if self._faiss_store is None:
+                self._faiss_store = FAISS(embedding_size=512, db_path=str(PROCESSED_DIR / '.live_idx'))
+        elif feat == 'track':
+            if self._tracker is None:
+                self._tracker = BYTETracker()
+        elif feat == 'anonymize':
+            self._blurrer = BlurFace(method=str(opts.get('method', 'pixelate')).lower())
+        else:
+            raise ValueError(f'Unsupported live feature: {feat!r}')
+
+    def reset_state(self) -> None:
+        """Reset stateful task memory (Verify reference, FAISS identities, BYTETracker)."""
+        self._ref_embedding = None
+        self._ref_thumb = None
+        self._enrolled_people.clear()
+        self._unique_tracks.clear()
+        self._tracker = BYTETracker() if self.feature == 'track' else None
+        self._faiss_store = (
+            FAISS(embedding_size=512, db_path=str(PROCESSED_DIR / '.live_idx'))
+            if self.feature == 'vector_store'
+            else None
+        )
+
+    def process_frame(self, frame: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
+        """Process a single BGR frame on GPU and return (annotated_bgr, stats)."""
+        t0 = time.perf_counter()
+        out_frame = frame.copy()
+        height, width = frame.shape[:2]
+        feat = self.feature
+        opts = self.options
+        threshold = float(opts.get('threshold', 0.4))
+        mode = str(opts.get('mode', 'partial'))
+        draw_type = str(opts.get('draw_type', 'cube'))
+        extra: dict[str, Any] = {}
+        face_count = 0
+
+        if feat == 'matting':
+            matte = self._task_model.predict(frame).astype(np.float32)
+            if matte.ndim == 3:
+                matte = matte.squeeze()
+            if matte.max() > 1.0:
+                matte = matte / 255.0
+            matte = np.clip(matte, 0.0, 1.0)[..., None]
+            bg = np.full_like(frame, (32, 23, 15))
+            out_frame = (frame.astype(np.float32) * matte + bg.astype(np.float32) * (1.0 - matte)).astype(np.uint8)
+            extra['foreground_ratio'] = round(float(matte.mean()), 4)
+        else:
+            faces = self._detector.detect(frame)
+            face_count = len(faces)
+
+            if feat == 'detect':
+                draw_detections(image=out_frame, faces=faces, draw_score=True)
+            elif feat == 'landmarks':
+                for face in faces:
+                    pts = self._task_model.get_landmarks(frame, face.bbox)
+                    for x, y in pts:
+                        cv2.circle(out_frame, (int(round(float(x))), int(round(float(y)))), 2, (56, 189, 248), -1)
+            elif feat == 'facemesh':
+                if faces:
+                    for res in self._task_model.predict(frame, faces):
+                        out_frame = draw_mesh(out_frame, res.landmarks, mode=mode)
+            elif feat == 'quality':
+                scores = []
+                for face in faces:
+                    res = self._task_model.predict(frame, face.landmarks)
+                    draw_quality_score(out_frame, face.bbox, res.score)
+                    scores.append(round(float(res.score), 3))
+                extra['quality_scores'] = scores
+            elif feat == 'parse':
+                for face in faces:
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    crop = frame[y1:y2, x1:x2]
+                    mask = self._task_model.parse(crop)
+                    out_frame[y1:y2, x1:x2] = vis_parsing_maps(crop, mask)
+            elif feat == 'segment':
+                combined = np.zeros(frame.shape[:2], dtype=np.float32)
+                for face in faces:
+                    mask = self._task_model.parse(frame, landmarks=face.landmarks).astype(np.float32)
+                    if mask.max() > 1.0:
+                        mask = mask / 255.0
+                    combined = np.maximum(combined, mask)
+                tint = np.zeros_like(out_frame)
+                tint[:, :] = (248, 189, 56)
+                alpha = (combined[..., None] * 0.5).astype(np.float32)
+                out_frame = (out_frame.astype(np.float32) * (1.0 - alpha) + tint.astype(np.float32) * alpha).astype(
+                    np.uint8
+                )
+            elif feat == 'headpose':
+                for face in faces:
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    res = self._task_model.estimate(frame[y1:y2, x1:x2])
+                    draw_head_pose(out_frame, face.bbox, res.pitch, res.yaw, res.roll, draw_type=draw_type)
+            elif feat == 'gaze':
+                for face in faces:
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    res = self._task_model.estimate(frame[y1:y2, x1:x2])
+                    draw_gaze(out_frame, face.bbox, res.pitch, res.yaw)
+            elif feat == 'demographics':
+                draw_detections(image=out_frame, faces=faces, draw_score=False)
+                for face in faces:
+                    res = self._task_model.predict(frame, face)
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    parts = [res.sex]
+                    if res.age is not None:
+                        parts.append(f'{res.age}y')
+                    if res.age_group is not None:
+                        parts.append(res.age_group)
+                    if res.race is not None:
+                        parts.append(res.race)
+                    draw_text_label(out_frame, ' | '.join(parts), x1, max(24, y1 - 6), (175, 64, 30))
+            elif feat == 'emotion':
+                draw_detections(image=out_frame, faces=faces, draw_score=False)
+                for face in faces:
+                    res = self._task_model.predict(frame, face)
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    draw_text_label(
+                        out_frame, f'{res.emotion} ({res.confidence:.2f})', x1, max(24, y1 - 6), (237, 58, 124)
+                    )
+            elif feat == 'facestate':
+                draw_detections(image=out_frame, faces=faces, draw_score=False)
+                for face in faces:
+                    res = self._task_model.predict(frame, face)
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    labels = res.labels(threshold=0.5)
+                    draw_text_label(out_frame, ', '.join(labels) or 'none', x1, max(24, y1 - 6), (110, 118, 15))
+            elif feat == 'spoofing':
+                for face in faces:
+                    res = self._task_model.predict(frame, face.bbox)
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    color = (94, 197, 34) if res.is_real else (68, 68, 239)
+                    cv2.rectangle(out_frame, (x1, y1), (x2, y2), color, 2)
+                    draw_text_label(
+                        out_frame,
+                        f'{"REAL" if res.is_real else "FAKE"} ({res.confidence:.2f})',
+                        x1,
+                        max(24, y1 - 6),
+                        color,
+                    )
+            elif feat == 'verify':
+                for face in faces:
+                    emb = self._recognizer.get_normalized_embedding(frame, face.landmarks)
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    if self._ref_embedding is None:
+                        self._ref_embedding = emb
+                        crop = frame[y1:y2, x1:x2]
+                        if crop.size > 0:
+                            self._ref_thumb = cv2.resize(crop, (88, 88))
+                    sim = float(compute_similarity(self._ref_embedding, emb))
+                    matched = sim >= threshold
+                    color = (94, 197, 34) if matched else (68, 68, 239)
+                    cv2.rectangle(out_frame, (x1, y1), (x2, y2), color, 2)
+                    draw_text_label(
+                        out_frame, f'{"MATCH" if matched else "DIFF"} {sim:.2f}', x1, max(24, y1 - 6), color
+                    )
+                if self._ref_thumb is not None and height > 110 and width > 110:
+                    out_frame[10:98, 10:98] = self._ref_thumb
+                    cv2.rectangle(out_frame, (10, 10), (98, 98), (248, 189, 56), 2)
+                    draw_text_label(out_frame, 'REF', 10, 116, (180, 100, 20), font_scale=0.45)
+                extra['has_reference'] = self._ref_embedding is not None
+            elif feat == 'vector_store':
+                if self._faiss_store is None:
+                    self._faiss_store = FAISS(embedding_size=512, db_path=str(PROCESSED_DIR / '.live_idx'))
+                for face in faces:
+                    emb = np.asarray(
+                        self._recognizer.get_normalized_embedding(frame, face.landmarks), dtype=np.float32
+                    ).reshape(-1)
+                    match, sim = self._faiss_store.search(emb, threshold=threshold)
+                    if match is None:
+                        pid = len(self._enrolled_people) + 1
+                        meta = {'id': pid, 'label': f'Person #{pid}'}
+                        self._faiss_store.add(emb, meta)
+                        self._enrolled_people.append(meta)
+                        label = f'{meta["label"]} (new)'
+                        color = (248, 189, 56)
+                    else:
+                        label = f'{match["label"]} ({sim:.2f})'
+                        color = (94, 197, 34)
+                    x1, y1, x2, y2 = _clip_box(face.bbox, frame.shape)
+                    cv2.rectangle(out_frame, (x1, y1), (x2, y2), color, 2)
+                    draw_text_label(out_frame, label, x1, max(24, y1 - 6), color)
+                extra['enrolled_identities'] = len(self._enrolled_people)
+            elif feat == 'track':
+                if self._tracker is None:
+                    self._tracker = BYTETracker()
+                dets = np.array([[*f.bbox, f.confidence] for f in faces]) if faces else np.empty((0, 5))
+                tracks = self._tracker.update(dets)
+                tracked_faces = _assign_track_ids(faces, tracks)
+                for tf in tracked_faces:
+                    if tf.track_id is not None:
+                        self._unique_tracks.add(int(tf.track_id))
+                draw_tracks(image=out_frame, faces=tracked_faces)
+                extra['unique_tracks'] = len(self._unique_tracks)
+            elif feat == 'anonymize':
+                assert self._blurrer is not None
+                out_frame = self._blurrer.anonymize(frame, faces)
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+        return out_frame, {
+            'feature': feat,
+            'faces': face_count,
+            'width': width,
+            'height': height,
+            'elapsed_ms': elapsed_ms,
+            **extra,
+        }

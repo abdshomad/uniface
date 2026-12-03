@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>UniFace — YouTube Video Demo (All 15 Features)</title>
+  <title>UniFace — YouTube, Webcam &amp; RTSP Demo (All 15 Features)</title>
   <style>
     :root {
       color-scheme: dark;
@@ -88,6 +88,29 @@
       padding: 1rem 1.15rem;
       margin-bottom: 1rem;
     }
+    .mode-tabs {
+      display: flex;
+      gap: 0.45rem;
+      margin-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .mode-tab {
+      background: #0b1120;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.42rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
     .source-row {
       display: flex;
       gap: 0.6rem;
@@ -120,6 +143,11 @@
       background: #1e293b;
       color: var(--text);
       border: 1px solid var(--border);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
     }
     .header-row {
       display: flex;
@@ -161,6 +189,15 @@
       aspect-ratio: 16 / 9;
       background: #000;
     }
+    .video-stage video,
+    .video-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+    .video-stage video { cursor: pointer; }
     .video-overlay {
       position: absolute;
       inset: 0;
@@ -179,10 +216,7 @@
       font-size: 0.95rem;
       box-shadow: 0 4px 18px rgba(56, 189, 248, 0.35);
     }
-    .video-overlay span {
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
+    .video-overlay span { font-size: 0.8rem; color: var(--muted); }
     .video-title {
       padding: 0.45rem 0.75rem;
       font-size: 0.82rem;
@@ -191,13 +225,6 @@
       display: flex;
       justify-content: space-between;
       color: var(--muted);
-    }
-    video {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      cursor: pointer;
-      display: block;
     }
     .controls-bar {
       display: flex;
@@ -226,7 +253,7 @@
 </head>
 <body>
   <aside>
-    <div class="brand">UniFace Video</div>
+    <div class="brand">UniFace Live</div>
     <div class="brand-sub">All 15 Tasks &bull; CUDA GPU Only</div>
     <nav id="nav">
       <button data-feature="health">Overview &amp; GPU Health</button>
@@ -265,29 +292,82 @@
   </aside>
 
   <main>
-    <!-- Global YouTube Video Source Bar -->
+    <!-- 3-Mode Global Source Switcher -->
     <section class="card">
-      <div class="source-row">
-        <div class="field grow">
-          <label for="ytUrl">YouTube URL (downloaded once &amp; cached locally)</label>
-          <input id="ytUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." />
-        </div>
-        <div class="field">
-          <label for="cachedSelect">Cached Videos</label>
-          <select id="cachedSelect" style="min-width: 150px;"></select>
-        </div>
-        <div class="field">
-          <label for="clipStart">Start (s)</label>
-          <input id="clipStart" type="number" min="0" step="1" value="0" style="width: 82px;" />
-        </div>
-        <div class="field">
-          <label for="clipDur">Clip (s, 0=full)</label>
-          <input id="clipDur" type="number" min="0" step="1" value="0" style="width: 96px;" />
-        </div>
-        <button class="btn" id="loadVideoBtn" type="button">Load Video</button>
+      <div class="mode-tabs" id="modeTabs">
+        <button class="mode-tab active" data-mode="youtube" type="button">YouTube Video</button>
+        <button class="mode-tab" data-mode="webcam" type="button">Webcam (Live)</button>
+        <button class="mode-tab" data-mode="rtsp" type="button">RTSP Stream (Live)</button>
       </div>
-      <div id="videoMeta" style="margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted);">
-        Loading default YouTube video...
+
+      <!-- YouTube Controls -->
+      <div id="sourceYoutube">
+        <div class="source-row">
+          <div class="field grow">
+            <label for="ytUrl">YouTube URL (downloaded once &amp; cached locally)</label>
+            <input id="ytUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <div class="field">
+            <label for="cachedSelect">Cached Videos</label>
+            <select id="cachedSelect" style="min-width: 150px;"></select>
+          </div>
+          <div class="field">
+            <label for="clipStart">Start (s)</label>
+            <input id="clipStart" type="number" min="0" step="1" value="0" style="width: 82px;" />
+          </div>
+          <div class="field">
+            <label for="clipDur">Clip (s, 0=full)</label>
+            <input id="clipDur" type="number" min="0" step="1" value="0" style="width: 96px;" />
+          </div>
+          <button class="btn" id="loadVideoBtn" type="button">Load Video</button>
+        </div>
+        <div id="videoMeta" style="margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted);">
+          Loading default YouTube video...
+        </div>
+      </div>
+
+      <!-- Webcam Controls -->
+      <div id="sourceWebcam" class="hidden">
+        <div class="source-row">
+          <div class="field">
+            <label for="camMaxWidth">Max Width (px)</label>
+            <input id="camMaxWidth" type="number" min="160" max="1920" step="80" value="640" style="width: 110px;" />
+          </div>
+          <div class="field">
+            <label for="camFps">FPS Cap</label>
+            <input id="camFps" type="number" min="1" max="30" step="1" value="15" style="width: 88px;" />
+          </div>
+          <button class="btn" id="startWebcamBtn" type="button">▶ Start Webcam</button>
+          <button class="btn btn-danger" id="stopWebcamBtn" type="button" disabled>Stop</button>
+          <button class="btn btn-secondary" id="resetWebcamBtn" type="button" disabled>Reset State</button>
+        </div>
+        <div id="webcamMeta" style="margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted);">
+          Switch any feature in the sidebar to hot-swap models live without stopping the camera. (Requires localhost or HTTPS for browser camera access.)
+        </div>
+      </div>
+
+      <!-- RTSP Controls -->
+      <div id="sourceRtsp" class="hidden">
+        <div class="source-row">
+          <div class="field grow">
+            <label for="rtspUrl">RTSP Stream URL</label>
+            <input id="rtspUrl" type="text" placeholder="rtsp://user:pass@192.168.1.10:554/stream1" />
+          </div>
+          <div class="field">
+            <label for="rtspMaxWidth">Max Width (px)</label>
+            <input id="rtspMaxWidth" type="number" min="160" max="1920" step="80" value="640" style="width: 110px;" />
+          </div>
+          <div class="field">
+            <label for="rtspFps">FPS Cap</label>
+            <input id="rtspFps" type="number" min="1" max="30" step="1" value="15" style="width: 88px;" />
+          </div>
+          <button class="btn" id="startRtspBtn" type="button">▶ Connect RTSP</button>
+          <button class="btn btn-danger" id="stopRtspBtn" type="button" disabled>Disconnect</button>
+          <button class="btn btn-secondary" id="resetRtspBtn" type="button" disabled>Reset State</button>
+        </div>
+        <div id="rtspMeta" style="margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted);">
+          Server reads RTSP via FFmpeg/TCP (always processes latest frame, drops stale frames). Switch features live in the sidebar.
+        </div>
       </div>
     </section>
 
@@ -304,7 +384,7 @@
       <pre id="healthOut">Loading...</pre>
     </section>
 
-    <!-- Unified Feature Video Workspace -->
+    <!-- Unified Feature Workspace -->
     <section id="featureView" class="card">
       <div class="header-row">
         <div>
@@ -316,7 +396,8 @@
 
       <div class="source-row" id="featOptions"></div>
 
-      <div class="controls-bar">
+      <!-- YouTube playback toolbar -->
+      <div class="controls-bar" id="ytControlsBar">
         <button class="btn" id="runFeatBtn" type="button">▶ Run Face Detection</button>
         <button class="btn btn-secondary" id="syncPlayBtn" type="button" disabled>Play Both</button>
         <button class="btn btn-secondary" id="syncRestartBtn" type="button" disabled>Restart Both</button>
@@ -325,14 +406,17 @@
         </label>
       </div>
 
+      <!-- Side-by-Side Stage (shared across YouTube, Webcam & RTSP) -->
       <div class="video-grid">
         <div class="video-box">
           <div class="video-title">
-            <span>Original Video</span>
+            <span id="origLabel">Original Video</span>
             <span id="origInfo">Click video to play/pause</span>
           </div>
           <div class="video-stage">
             <video id="origVideo" controls playsinline preload="metadata"></video>
+            <video id="webcamVideo" class="hidden" autoplay muted playsinline></video>
+            <img id="liveOrigImg" class="hidden" alt="Original live stream" />
           </div>
         </div>
         <div class="video-box">
@@ -342,6 +426,7 @@
           </div>
           <div class="video-stage">
             <video id="procVideo" controls muted playsinline preload="metadata"></video>
+            <img id="liveProcImg" class="hidden" alt="Processed live stream" />
             <div id="procOverlay" class="video-overlay">
               <button class="btn" id="procOverlayBtn" type="button">▶ Run Face Detection</button>
               <span id="procOverlayHint">Processes the selected clip on CUDA GPU (cached after first run)</span>
@@ -350,9 +435,11 @@
         </div>
       </div>
 
-      <pre id="featOut">Select a feature and click "Run Feature on Video" to process the clip on GPU.</pre>
+      <pre id="featOut">Select a feature and click "▶ Run Face Detection" to process on GPU.</pre>
     </section>
   </main>
+
+  <canvas id="captureCanvas" class="hidden"></canvas>
 
   <script>
     const FEATURES = {
@@ -371,21 +458,9 @@
         desc: '468-point 3D facial mesh overlay.',
         options: [{ name: 'mode', label: 'Render Mode', type: 'select', values: ['partial', 'full', 'points'] }],
       },
-      quality: {
-        title: 'Face Quality (eDifFIQA)',
-        desc: 'Estimate per-face image quality score [0, 1].',
-        options: [],
-      },
-      parse: {
-        title: 'Face Parsing (BiSeNet)',
-        desc: '19-class semantic face parsing overlay.',
-        options: [],
-      },
-      segment: {
-        title: 'Face Segmentation (XSeg)',
-        desc: 'Occlusion-aware XSeg face mask overlay.',
-        options: [],
-      },
+      quality: { title: 'Face Quality (eDifFIQA)', desc: 'Estimate per-face image quality score [0, 1].', options: [] },
+      parse: { title: 'Face Parsing (BiSeNet)', desc: '19-class semantic face parsing overlay.', options: [] },
+      segment: { title: 'Face Segmentation (XSeg)', desc: 'Occlusion-aware XSeg face mask overlay.', options: [] },
       matting: {
         title: 'Portrait Matting',
         desc: 'Trimap-free foreground extraction over dark studio backdrop.',
@@ -396,34 +471,18 @@
         desc: 'Estimate 3D pitch, yaw, and roll with cube or axis overlay.',
         options: [{ name: 'draw_type', label: 'Overlay', type: 'select', values: ['cube', 'axis'] }],
       },
-      gaze: {
-        title: 'Gaze Estimation (MobileGaze)',
-        desc: 'Estimate 3D gaze direction vectors.',
-        options: [],
-      },
+      gaze: { title: 'Gaze Estimation (MobileGaze)', desc: 'Estimate 3D gaze direction vectors.', options: [] },
       demographics: {
         title: 'Demographics',
         desc: 'Predict age / age group, sex, and race (FairFace or AgeGender).',
         options: [{ name: 'model', label: 'Model', type: 'select', values: ['fairface', 'age_gender'] }],
       },
-      emotion: {
-        title: 'Emotion Recognition (AffectNet)',
-        desc: 'Classify facial emotion on CUDA PyTorch.',
-        options: [],
-      },
-      facestate: {
-        title: 'Face States (FaceAttribNet)',
-        desc: 'Detect eyes open, eyeglasses, sunglasses, and mask.',
-        options: [],
-      },
-      spoofing: {
-        title: 'Anti-Spoofing (MiniFASNet)',
-        desc: 'Classify each face as Real or Fake/Replay.',
-        options: [],
-      },
+      emotion: { title: 'Emotion Recognition (AffectNet)', desc: 'Classify facial emotion on CUDA PyTorch.', options: [] },
+      facestate: { title: 'Face States (FaceAttribNet)', desc: 'Detect eyes open, eyeglasses, sunglasses, and mask.', options: [] },
+      spoofing: { title: 'Anti-Spoofing (MiniFASNet)', desc: 'Classify each face as Real or Fake/Replay.', options: [] },
       verify: {
         title: 'Face Verification (1:1)',
-        desc: 'Auto-locks the first detected face as reference (top-left inset) and verifies every face in the video.',
+        desc: 'Auto-locks the first detected face as reference (top-left inset) and verifies every face live.',
         options: [
           { name: 'model', label: 'Recognizer', type: 'select', values: ['arcface', 'adaface', 'edgeface', 'mobileface', 'sphereface', 'auraface', 'hyperface'] },
           { name: 'threshold', label: 'Threshold', type: 'number', value: '0.4', step: '0.05' },
@@ -431,17 +490,13 @@
       },
       vector_store: {
         title: 'Vector Store (FAISS)',
-        desc: 'Auto-enrolls distinct faces into FAISS as Person #1, #2, ... and identifies them live across the video.',
+        desc: 'Auto-enrolls distinct faces into FAISS as Person #1, #2, ... and identifies them live.',
         options: [
           { name: 'model', label: 'Recognizer', type: 'select', values: ['arcface', 'adaface', 'edgeface', 'mobileface', 'sphereface', 'auraface', 'hyperface'] },
           { name: 'threshold', label: 'Threshold', type: 'number', value: '0.4', step: '0.05' },
         ],
       },
-      track: {
-        title: 'Face Tracking (BYTETracker)',
-        desc: 'Assigns persistent track IDs across video frames.',
-        options: [],
-      },
+      track: { title: 'Face Tracking (BYTETracker)', desc: 'Assigns persistent track IDs across frames.', options: [] },
       anonymize: {
         title: 'Face Anonymization (BlurFace)',
         desc: 'Hide detected faces using any of the 5 BlurFace methods.',
@@ -449,9 +504,17 @@
       },
     };
 
+    let currentMode = 'youtube'; // 'youtube' | 'webcam' | 'rtsp'
     let currentFeature = 'detect';
     let currentVideoId = null;
     let isSyncing = false;
+
+    // Live streaming state
+    let webcamStream = null;
+    let webcamWs = null;
+    let webcamTimer = null;
+    let webcamBusy = false;
+    let rtspWs = null;
 
     const ytUrlEl = document.getElementById('ytUrl');
     const cachedSelectEl = document.getElementById('cachedSelect');
@@ -460,17 +523,278 @@
     const videoMetaEl = document.getElementById('videoMeta');
     const origVideo = document.getElementById('origVideo');
     const procVideo = document.getElementById('procVideo');
+    const webcamVideo = document.getElementById('webcamVideo');
+    const liveOrigImg = document.getElementById('liveOrigImg');
+    const liveProcImg = document.getElementById('liveProcImg');
+    const procOverlay = document.getElementById('procOverlay');
     const syncPlayBtn = document.getElementById('syncPlayBtn');
     const syncRestartBtn = document.getElementById('syncRestartBtn');
     const featStatus = document.getElementById('featStatus');
     const featOut = document.getElementById('featOut');
+    const captureCanvas = document.getElementById('captureCanvas');
 
     function setStatus(cls, text) {
       featStatus.className = `badge ${cls}`;
       featStatus.textContent = text;
     }
 
-    // Synced playback helpers
+    function wsUrl(path) {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${location.host}${path}`;
+    }
+
+    function collectFeatureOptions() {
+      const opts = {};
+      document.querySelectorAll('#featOptions select, #featOptions input').forEach((el) => {
+        if (el.name) opts[el.name] = el.type === 'number' ? Number(el.value) : el.value;
+      });
+      return opts;
+    }
+
+    function pushLiveConfig() {
+      if (currentFeature === 'health') return;
+      const options = collectFeatureOptions();
+      if (currentMode === 'webcam' && webcamWs && webcamWs.readyState === WebSocket.OPEN) {
+        webcamWs.send(JSON.stringify({
+          type: 'config',
+          feature: currentFeature,
+          options,
+          max_width: Number(document.getElementById('camMaxWidth').value || 640),
+        }));
+      }
+      if (currentMode === 'rtsp' && rtspWs && rtspWs.readyState === WebSocket.OPEN) {
+        rtspWs.send(JSON.stringify({
+          type: 'config',
+          feature: currentFeature,
+          options,
+          max_width: Number(document.getElementById('rtspMaxWidth').value || 640),
+          target_fps: Number(document.getElementById('rtspFps').value || 15),
+        }));
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3-Mode Source Switcher
+    // -----------------------------------------------------------------------
+    function switchMode(mode) {
+      if (currentMode === mode) return;
+      stopWebcam();
+      stopRtsp();
+      currentMode = mode;
+
+      document.querySelectorAll('#modeTabs .mode-tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      document.getElementById('sourceYoutube').classList.toggle('hidden', mode !== 'youtube');
+      document.getElementById('sourceWebcam').classList.toggle('hidden', mode !== 'webcam');
+      document.getElementById('sourceRtsp').classList.toggle('hidden', mode !== 'rtsp');
+      document.getElementById('ytControlsBar').classList.toggle('hidden', mode !== 'youtube');
+
+      // Stage visibility
+      origVideo.classList.toggle('hidden', mode !== 'youtube');
+      procVideo.classList.toggle('hidden', mode !== 'youtube');
+      webcamVideo.classList.toggle('hidden', mode !== 'webcam');
+      liveOrigImg.classList.toggle('hidden', mode !== 'rtsp');
+      liveProcImg.classList.toggle('hidden', mode === 'youtube');
+
+      if (mode === 'youtube') {
+        document.getElementById('origLabel').textContent = 'Original Video';
+        procOverlay.classList.toggle('hidden', Boolean(procVideo.src));
+        setStatus('warn', 'Ready');
+      } else if (mode === 'webcam') {
+        document.getElementById('origLabel').textContent = 'Webcam (Original)';
+        document.getElementById('origInfo').textContent = 'Not started';
+        document.getElementById('procInfo').textContent = 'Click "▶ Start Webcam"';
+        procOverlay.classList.add('hidden');
+        liveProcImg.removeAttribute('src');
+        setStatus('warn', 'Webcam idle');
+      } else {
+        document.getElementById('origLabel').textContent = 'RTSP Stream (Original)';
+        document.getElementById('origInfo').textContent = 'Disconnected';
+        document.getElementById('procInfo').textContent = 'Enter RTSP URL & click Connect';
+        procOverlay.classList.add('hidden');
+        liveOrigImg.removeAttribute('src');
+        liveProcImg.removeAttribute('src');
+        setStatus('warn', 'RTSP idle');
+      }
+    }
+
+    document.querySelectorAll('#modeTabs .mode-tab').forEach((b) => {
+      b.addEventListener('click', () => switchMode(b.dataset.mode));
+    });
+
+    // -----------------------------------------------------------------------
+    // Webcam Live Streaming (/ws/webcam)
+    // -----------------------------------------------------------------------
+    function stopWebcam() {
+      if (webcamTimer) { clearInterval(webcamTimer); webcamTimer = null; }
+      webcamBusy = false;
+      if (webcamWs) { try { webcamWs.close(); } catch {} webcamWs = null; }
+      if (webcamStream) { webcamStream.getTracks().forEach((t) => t.stop()); webcamStream = null; }
+      webcamVideo.srcObject = null;
+      document.getElementById('startWebcamBtn').disabled = false;
+      document.getElementById('stopWebcamBtn').disabled = true;
+      document.getElementById('resetWebcamBtn').disabled = true;
+      if (currentMode === 'webcam') {
+        document.getElementById('origInfo').textContent = 'Stopped';
+        setStatus('warn', 'Webcam stopped');
+      }
+    }
+
+    document.getElementById('startWebcamBtn').addEventListener('click', async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus('err', 'Camera blocked');
+        featOut.textContent = 'Browser blocked webcam access. Open via http://localhost:4066 or HTTPS to allow getUserMedia().';
+        return;
+      }
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        webcamVideo.srcObject = webcamStream;
+        await webcamVideo.play();
+      } catch (err) {
+        setStatus('err', 'Camera error');
+        featOut.textContent = `Could not access webcam: ${err.message}`;
+        return;
+      }
+
+      document.getElementById('startWebcamBtn').disabled = true;
+      document.getElementById('stopWebcamBtn').disabled = false;
+      document.getElementById('resetWebcamBtn').disabled = false;
+      document.getElementById('origInfo').textContent = `${webcamVideo.videoWidth}x${webcamVideo.videoHeight} live`;
+      setStatus('warn', 'Connecting GPU WS...');
+
+      webcamWs = new WebSocket(wsUrl('/ws/webcam'));
+      webcamWs.onopen = () => {
+        pushLiveConfig();
+        setStatus('ok', 'Webcam LIVE');
+        const fps = Math.max(1, Math.min(30, Number(document.getElementById('camFps').value || 15)));
+        const intervalMs = Math.round(1000 / fps);
+        webcamTimer = setInterval(() => {
+          if (webcamBusy || !webcamWs || webcamWs.readyState !== WebSocket.OPEN || webcamVideo.readyState < 2) return;
+          const maxW = Number(document.getElementById('camMaxWidth').value || 640);
+          const vw = webcamVideo.videoWidth || 640;
+          const vh = webcamVideo.videoHeight || 480;
+          const scale = vw > maxW ? maxW / vw : 1;
+          captureCanvas.width = Math.round(vw * scale);
+          captureCanvas.height = Math.round(vh * scale);
+          captureCanvas.getContext('2d').drawImage(webcamVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+          webcamBusy = true;
+          captureCanvas.toBlob((blob) => {
+            if (blob && webcamWs && webcamWs.readyState === WebSocket.OPEN) {
+              webcamWs.send(blob);
+            } else {
+              webcamBusy = false;
+            }
+          }, 'image/jpeg', 0.8);
+        }, intervalMs);
+      };
+      webcamWs.onmessage = (ev) => {
+        const data = JSON.parse(ev.data);
+        if (data.type === 'frame') {
+          webcamBusy = false;
+          liveProcImg.src = data.image;
+          document.getElementById('procInfo').textContent = `${data.faces} face(s) · ${data.elapsed_ms} ms`;
+          const stats = { ...data };
+          delete stats.image;
+          featOut.textContent = JSON.stringify(stats, null, 2);
+        } else if (data.type === 'error') {
+          webcamBusy = false;
+          setStatus('err', 'GPU Error');
+          featOut.textContent = data.detail;
+        }
+      };
+      webcamWs.onclose = () => {
+        if (webcamTimer) { clearInterval(webcamTimer); webcamTimer = null; }
+        webcamBusy = false;
+      };
+    });
+
+    document.getElementById('stopWebcamBtn').addEventListener('click', stopWebcam);
+    document.getElementById('resetWebcamBtn').addEventListener('click', () => {
+      if (webcamWs && webcamWs.readyState === WebSocket.OPEN) {
+        webcamWs.send(JSON.stringify({ type: 'reset' }));
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // RTSP Live Streaming (/ws/rtsp)
+    // -----------------------------------------------------------------------
+    function stopRtsp() {
+      if (rtspWs) {
+        try {
+          if (rtspWs.readyState === WebSocket.OPEN) rtspWs.send(JSON.stringify({ type: 'stop' }));
+          rtspWs.close();
+        } catch {}
+        rtspWs = null;
+      }
+      document.getElementById('startRtspBtn').disabled = false;
+      document.getElementById('stopRtspBtn').disabled = true;
+      document.getElementById('resetRtspBtn').disabled = true;
+      if (currentMode === 'rtsp') {
+        document.getElementById('origInfo').textContent = 'Disconnected';
+        setStatus('warn', 'RTSP disconnected');
+      }
+    }
+
+    document.getElementById('startRtspBtn').addEventListener('click', () => {
+      const url = document.getElementById('rtspUrl').value.trim();
+      if (!url) {
+        setStatus('err', 'Enter RTSP URL');
+        featOut.textContent = 'Please enter an RTSP URL (e.g. rtsp://user:pass@host:554/stream).';
+        return;
+      }
+      stopRtsp();
+      document.getElementById('startRtspBtn').disabled = true;
+      document.getElementById('stopRtspBtn').disabled = false;
+      document.getElementById('resetRtspBtn').disabled = false;
+      setStatus('warn', 'Connecting RTSP...');
+      featOut.textContent = `Connecting to ${url} ...`;
+
+      rtspWs = new WebSocket(wsUrl('/ws/rtsp'));
+      rtspWs.onopen = () => {
+        rtspWs.send(JSON.stringify({
+          type: 'start',
+          url,
+          feature: currentFeature === 'health' ? 'detect' : currentFeature,
+          options: collectFeatureOptions(),
+          max_width: Number(document.getElementById('rtspMaxWidth').value || 640),
+          target_fps: Number(document.getElementById('rtspFps').value || 15),
+        }));
+      };
+      rtspWs.onmessage = (ev) => {
+        const data = JSON.parse(ev.data);
+        if (data.type === 'frame') {
+          liveOrigImg.src = data.original;
+          liveProcImg.src = data.processed;
+          document.getElementById('origInfo').textContent = `${data.width}x${data.height} RTSP`;
+          document.getElementById('procInfo').textContent = `${data.faces} face(s) · ${data.elapsed_ms} ms`;
+          setStatus('ok', 'RTSP LIVE');
+          const stats = { ...data };
+          delete stats.original;
+          delete stats.processed;
+          featOut.textContent = JSON.stringify(stats, null, 2);
+        } else if (data.type === 'error') {
+          setStatus('err', 'RTSP Error');
+          featOut.textContent = data.detail;
+        }
+      };
+      rtspWs.onclose = () => {
+        document.getElementById('startRtspBtn').disabled = false;
+        document.getElementById('stopRtspBtn').disabled = true;
+        document.getElementById('resetRtspBtn').disabled = true;
+      };
+    });
+
+    document.getElementById('stopRtspBtn').addEventListener('click', stopRtsp);
+    document.getElementById('resetRtspBtn').addEventListener('click', () => {
+      if (rtspWs && rtspWs.readyState === WebSocket.OPEN) {
+        rtspWs.send(JSON.stringify({ type: 'reset' }));
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // YouTube Synced Playback Helpers
+    // -----------------------------------------------------------------------
     function toggleSyncedPlay() {
       if (!origVideo.src) return;
       if (origVideo.paused) {
@@ -522,6 +846,9 @@
       syncPlayBtn.textContent = 'Pause Both';
     });
 
+    // -----------------------------------------------------------------------
+    // Sidebar Feature Switching (Hot-swaps Live Streams!)
+    // -----------------------------------------------------------------------
     function renderFeature(feat) {
       currentFeature = feat;
       document.querySelectorAll('#nav button').forEach((b) => {
@@ -539,14 +866,6 @@
       document.getElementById('featTitle').textContent = cfg.title;
       document.getElementById('featDesc').textContent = cfg.desc;
       document.getElementById('procLabel').textContent = `Processed — ${cfg.title}`;
-      document.getElementById('procInfo').textContent = 'Not processed yet';
-      document.getElementById('runFeatBtn').textContent = `▶ Run ${cfg.title}`;
-      document.getElementById('procOverlayBtn').textContent = `▶ Run ${cfg.title}`;
-      document.getElementById('procOverlayHint').textContent = 'Processes the selected clip on CUDA GPU (cached after first run)';
-      document.getElementById('procOverlay').classList.remove('hidden');
-      procVideo.removeAttribute('src');
-      procVideo.load();
-      setStatus('warn', 'Ready');
 
       const optBox = document.getElementById('featOptions');
       optBox.innerHTML = '';
@@ -556,26 +875,40 @@
         const lbl = document.createElement('label');
         lbl.textContent = opt.label;
         div.appendChild(lbl);
+        let ctrl;
         if (opt.type === 'select') {
-          const sel = document.createElement('select');
-          sel.name = opt.name;
+          ctrl = document.createElement('select');
+          ctrl.name = opt.name;
           for (const val of opt.values) {
             const o = document.createElement('option');
             o.value = val;
             o.textContent = val;
-            sel.appendChild(o);
+            ctrl.appendChild(o);
           }
-          div.appendChild(sel);
         } else {
-          const inp = document.createElement('input');
-          inp.type = 'number';
-          inp.name = opt.name;
-          inp.value = opt.value || '0.4';
-          inp.step = opt.step || '0.05';
-          inp.style.width = '100px';
-          div.appendChild(inp);
+          ctrl = document.createElement('input');
+          ctrl.type = 'number';
+          ctrl.name = opt.name;
+          ctrl.value = opt.value || '0.4';
+          ctrl.step = opt.step || '0.05';
+          ctrl.style.width = '100px';
         }
+        ctrl.addEventListener('change', pushLiveConfig);
+        div.appendChild(ctrl);
         optBox.appendChild(div);
+      }
+
+      if (currentMode === 'youtube') {
+        document.getElementById('procInfo').textContent = 'Not processed yet';
+        document.getElementById('runFeatBtn').textContent = `▶ Run ${cfg.title}`;
+        document.getElementById('procOverlayBtn').textContent = `▶ Run ${cfg.title}`;
+        document.getElementById('procOverlayHint').textContent = 'Processes the selected clip on CUDA GPU (cached after first run)';
+        procOverlay.classList.remove('hidden');
+        procVideo.removeAttribute('src');
+        procVideo.load();
+        setStatus('warn', 'Ready');
+      } else {
+        pushLiveConfig();
       }
     }
 
@@ -600,6 +933,9 @@
     }
     document.getElementById('healthRefresh').addEventListener('click', loadHealth);
 
+    // -----------------------------------------------------------------------
+    // YouTube Download, Clip & Process
+    // -----------------------------------------------------------------------
     async function refreshVideoList(selectId = null) {
       const res = await fetch('/api/video/list');
       const data = await res.json();
@@ -682,7 +1018,6 @@
       }
       const btn = document.getElementById('runFeatBtn');
       const overlayBtn = document.getElementById('procOverlayBtn');
-      const overlay = document.getElementById('procOverlay');
       const overlayHint = document.getElementById('procOverlayHint');
       btn.disabled = true;
       overlayBtn.disabled = true;
@@ -695,10 +1030,8 @@
         start_sec: Number(clipStartEl.value || 0),
         duration_sec: Number(clipDurEl.value || 0),
         force: document.getElementById('forceReprocess').checked,
+        ...collectFeatureOptions(),
       };
-      document.querySelectorAll('#featOptions select, #featOptions input').forEach((el) => {
-        if (el.name) payload[el.name] = el.type === 'number' ? Number(el.value) : el.value;
-      });
       try {
         const res = await fetch('/api/video/process', {
           method: 'POST',
@@ -711,7 +1044,7 @@
         procVideo.src = `${data.processed_url}?t=${Date.now()}`;
         origVideo.load();
         procVideo.load();
-        overlay.classList.add('hidden');
+        procOverlay.classList.add('hidden');
         syncPlayBtn.disabled = false;
         syncRestartBtn.disabled = false;
         document.getElementById('procInfo').textContent = `${data.cached ? 'Cached' : `${data.processing_sec}s (${data.processing_fps} fps)`} — click to play`;
@@ -730,11 +1063,11 @@
     document.getElementById('runFeatBtn').addEventListener('click', runCurrentFeature);
     document.getElementById('procOverlayBtn').addEventListener('click', runCurrentFeature);
 
-    // Initial boot: load default video list & original clip
+    // Boot
     (async () => {
       renderFeature('detect');
       try {
-        const data = await refreshVideoList();
+        await refreshVideoList();
         if (currentVideoId) {
           await ensureOriginalClip();
         } else {

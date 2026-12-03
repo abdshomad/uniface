@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from contextlib import asynccontextmanager
+import json
 import math
 import os
 from pathlib import Path
@@ -13,7 +15,7 @@ from typing import Any
 
 import cv2
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +28,7 @@ from video_pipeline import (
     DEFAULT_CLIP_START,
     DEFAULT_YOUTUBE_URL,
     MEDIA_ROOT,
+    LiveFeatureProcessor,
     download_youtube_video,
     ensure_clip,
     extract_youtube_id,
@@ -1222,3 +1225,216 @@ def video_process(req: VideoProcessRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f'Video processing failed: {exc}') from exc
+
+
+# ---------------------------------------------------------------------------
+# 19. Live Webcam & RTSP Streaming over WebSocket (GPU-only, hot-swap)
+# ---------------------------------------------------------------------------
+def _resize_max_width(frame: np.ndarray, max_width: int) -> np.ndarray:
+    if max_width <= 0 or frame.shape[1] <= max_width:
+        return frame
+    scale = max_width / float(frame.shape[1])
+    new_h = max(2, int(round(frame.shape[0] * scale)))
+    return cv2.resize(frame, (max_width, new_h), interpolation=cv2.INTER_AREA)
+
+
+@app.websocket('/ws/webcam')
+async def ws_webcam(websocket: WebSocket) -> None:
+    """Receive webcam JPEG frames from browser, process on GPU, stream annotated frames back."""
+    await websocket.accept()
+    processor = LiveFeatureProcessor(service, feature='detect', options={'model': service.detector_name})
+    max_width = 640
+
+    try:
+        while True:
+            msg = await websocket.receive()
+            if msg.get('type') == 'websocket.disconnect':
+                break
+
+            if msg.get('text') is not None:
+                data = json.loads(msg['text'])
+                mtype = data.get('type')
+                if mtype == 'config':
+                    try:
+                        max_width = int(data.get('max_width', max_width))
+                        await asyncio.to_thread(
+                            processor.configure,
+                            str(data.get('feature', processor.feature)),
+                            data.get('options') or {},
+                        )
+                        await websocket.send_json(
+                            {'type': 'configured', 'feature': processor.feature, 'options': processor.options}
+                        )
+                    except Exception as exc:
+                        await websocket.send_json({'type': 'error', 'detail': str(exc)})
+                elif mtype == 'reset':
+                    processor.reset_state()
+                    await websocket.send_json({'type': 'reset_ok', 'feature': processor.feature})
+                continue
+
+            raw = msg.get('bytes')
+            if not raw:
+                continue
+
+            arr = np.frombuffer(raw, dtype=np.uint8)
+            frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if frame is None:
+                continue
+
+            frame = _resize_max_width(frame, max_width)
+            try:
+                out_frame, stats = await asyncio.to_thread(processor.process_frame, frame)
+                img_url = _bgr_to_data_url(out_frame, quality=80)
+                await websocket.send_json({'type': 'frame', 'image': img_url, **stats})
+            except Exception as exc:
+                await websocket.send_json({'type': 'error', 'detail': str(exc)})
+    except WebSocketDisconnect:
+        pass
+
+
+class _LatestFrameReader:
+    """Dedicated background reader thread that always retains only the latest RTSP frame."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self._lock = threading.Lock()
+        self._latest: np.ndarray | None = None
+        self._error: str | None = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=3.0)
+
+    def get_latest(self) -> tuple[np.ndarray | None, str | None]:
+        with self._lock:
+            frame = None if self._latest is None else self._latest.copy()
+            return frame, self._error
+
+    def _run(self) -> None:
+        os.environ.setdefault('OPENCV_FFMPEG_CAPTURE_OPTIONS', 'rtsp_transport;tcp')
+        cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        if not cap.isOpened():
+            with self._lock:
+                self._error = f'Failed to open RTSP stream: {self.url}'
+            return
+        try:
+            while not self._stop.is_set():
+                ret, frame = cap.read()
+                if not ret or frame is None:
+                    with self._lock:
+                        self._error = 'RTSP stream ended or lost connection.'
+                    break
+                with self._lock:
+                    self._latest = frame
+                    self._error = None
+        finally:
+            cap.release()
+
+
+@app.websocket('/ws/rtsp')
+async def ws_rtsp(websocket: WebSocket) -> None:
+    """Read an RTSP stream server-side, process latest frames on GPU, and push Original + Processed."""
+    await websocket.accept()
+    processor = LiveFeatureProcessor(service, feature='detect', options={'model': service.detector_name})
+    reader: _LatestFrameReader | None = None
+    stream_task: asyncio.Task | None = None
+    state = {'max_width': 640, 'target_fps': 15.0}
+
+    async def _stop_stream() -> None:
+        nonlocal reader, stream_task
+        if stream_task is not None:
+            stream_task.cancel()
+            try:
+                await stream_task
+            except asyncio.CancelledError:
+                pass
+            stream_task = None
+        if reader is not None:
+            await asyncio.to_thread(reader.stop)
+            reader = None
+
+    async def _stream_loop(active_reader: _LatestFrameReader) -> None:
+        while True:
+            t_start = time.perf_counter()
+            frame, err = active_reader.get_latest()
+            if err is not None:
+                await websocket.send_json({'type': 'error', 'detail': err})
+                break
+            if frame is None:
+                await asyncio.sleep(0.03)
+                continue
+            resized = _resize_max_width(frame, int(state['max_width']))
+            try:
+                out_frame, stats = await asyncio.to_thread(processor.process_frame, resized)
+                await websocket.send_json(
+                    {
+                        'type': 'frame',
+                        'original': _bgr_to_data_url(resized, quality=75),
+                        'processed': _bgr_to_data_url(out_frame, quality=80),
+                        **stats,
+                    }
+                )
+            except Exception as exc:
+                await websocket.send_json({'type': 'error', 'detail': str(exc)})
+            min_interval = 1.0 / max(1.0, float(state['target_fps']))
+            elapsed = time.perf_counter() - t_start
+            if elapsed < min_interval:
+                await asyncio.sleep(min_interval - elapsed)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            mtype = data.get('type')
+            if mtype == 'start':
+                await _stop_stream()
+                rtsp_url = str(data.get('url', '')).strip()
+                if not rtsp_url:
+                    await websocket.send_json({'type': 'error', 'detail': 'RTSP URL is required.'})
+                    continue
+                state['max_width'] = int(data.get('max_width', 640))
+                state['target_fps'] = float(data.get('target_fps', 15.0))
+                try:
+                    await asyncio.to_thread(
+                        processor.configure,
+                        str(data.get('feature', processor.feature)),
+                        data.get('options') or {},
+                    )
+                except Exception as exc:
+                    await websocket.send_json({'type': 'error', 'detail': str(exc)})
+                    continue
+                reader = _LatestFrameReader(rtsp_url)
+                reader.start()
+                stream_task = asyncio.create_task(_stream_loop(reader))
+                await websocket.send_json({'type': 'started', 'url': rtsp_url, 'feature': processor.feature})
+            elif mtype == 'config':
+                if 'max_width' in data:
+                    state['max_width'] = int(data['max_width'])
+                if 'target_fps' in data:
+                    state['target_fps'] = float(data['target_fps'])
+                try:
+                    await asyncio.to_thread(
+                        processor.configure,
+                        str(data.get('feature', processor.feature)),
+                        data.get('options') or {},
+                    )
+                    await websocket.send_json(
+                        {'type': 'configured', 'feature': processor.feature, 'options': processor.options}
+                    )
+                except Exception as exc:
+                    await websocket.send_json({'type': 'error', 'detail': str(exc)})
+            elif mtype == 'reset':
+                processor.reset_state()
+                await websocket.send_json({'type': 'reset_ok', 'feature': processor.feature})
+            elif mtype == 'stop':
+                await _stop_stream()
+                await websocket.send_json({'type': 'stopped'})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await _stop_stream()

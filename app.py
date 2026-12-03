@@ -16,8 +16,22 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 import numpy as np
 import onnxruntime as ort
+from pydantic import BaseModel
+
+from video_pipeline import (
+    DEFAULT_CLIP_DURATION,
+    DEFAULT_CLIP_START,
+    DEFAULT_YOUTUBE_URL,
+    MEDIA_ROOT,
+    download_youtube_video,
+    ensure_clip,
+    extract_youtube_id,
+    list_downloaded_videos,
+    process_video_feature,
+)
 
 from uniface import (
     FAISS,
@@ -436,6 +450,9 @@ app.add_middleware(
     allow_methods=['*'],
     allow_headers=['*'],
 )
+
+MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+app.mount('/media', StaticFiles(directory=str(MEDIA_ROOT)), name='media')
 
 
 async def _read_upload_bgr(upload: UploadFile) -> np.ndarray:
@@ -1096,3 +1113,112 @@ async def store_list() -> dict[str, Any]:
 async def store_clear() -> dict[str, Any]:
     """Clear all entries from the FAISS vector store."""
     return service.store_clear()
+
+
+# ---------------------------------------------------------------------------
+# 18. YouTube Video Download, Clip & GPU Feature Processing
+# ---------------------------------------------------------------------------
+class VideoDownloadRequest(BaseModel):
+    url: str
+
+
+class VideoClipRequest(BaseModel):
+    video_id: str
+    start_sec: float = DEFAULT_CLIP_START
+    duration_sec: float = DEFAULT_CLIP_DURATION
+
+
+class VideoProcessRequest(BaseModel):
+    video_id: str
+    feature: str
+    start_sec: float = DEFAULT_CLIP_START
+    duration_sec: float = DEFAULT_CLIP_DURATION
+    model: str | None = None
+    mode: str | None = None
+    draw_type: str | None = None
+    method: str | None = None
+    threshold: float | None = None
+    force: bool = False
+
+
+@app.get('/api/video/list')
+async def video_list() -> dict[str, Any]:
+    """List cached YouTube videos and default clip configuration."""
+    return {
+        'default_url': DEFAULT_YOUTUBE_URL,
+        'default_video_id': extract_youtube_id(DEFAULT_YOUTUBE_URL),
+        'default_clip_start': DEFAULT_CLIP_START,
+        'default_clip_duration': DEFAULT_CLIP_DURATION,
+        'videos': list_downloaded_videos(),
+    }
+
+
+@app.post('/api/video/download')
+def video_download(req: VideoDownloadRequest) -> dict[str, Any]:
+    """Download a YouTube video (or reuse cached copy) and prepare its default clip."""
+    try:
+        meta = download_youtube_video(req.url)
+        clip = ensure_clip(meta['video_id'], start_sec=DEFAULT_CLIP_START, duration_sec=DEFAULT_CLIP_DURATION)
+        return {
+            **meta,
+            'original_clip_url': clip['original_url'],
+            'clip_start': clip['start_sec'],
+            'clip_duration': clip['duration_sec'],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f'Video download failed: {exc}') from exc
+
+
+@app.post('/api/video/clip')
+def video_clip(req: VideoClipRequest) -> dict[str, Any]:
+    """Trim or return cached H.264 original clip for a downloaded video."""
+    try:
+        clip = ensure_clip(req.video_id, start_sec=req.start_sec, duration_sec=req.duration_sec)
+        return {
+            'video_id': req.video_id,
+            'original_url': clip['original_url'],
+            'start_sec': clip['start_sec'],
+            'duration_sec': clip['duration_sec'],
+            'width': clip['width'],
+            'height': clip['height'],
+            'fps': clip['fps'],
+            'duration': clip['duration'],
+        }
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f'Clip extraction failed: {exc}') from exc
+
+
+@app.post('/api/video/process')
+def video_process(req: VideoProcessRequest) -> dict[str, Any]:
+    """Process a cached clip through any of the 15 UniFace features on GPU."""
+    options: dict[str, Any] = {}
+    if req.model is not None:
+        options['model'] = req.model
+    if req.mode is not None:
+        options['mode'] = req.mode
+    if req.draw_type is not None:
+        options['draw_type'] = req.draw_type
+    if req.method is not None:
+        options['method'] = req.method
+    if req.threshold is not None:
+        options['threshold'] = req.threshold
+    try:
+        return process_video_feature(
+            service=service,
+            video_id=req.video_id,
+            feature=req.feature,
+            start_sec=req.start_sec,
+            duration_sec=req.duration_sec,
+            options=options,
+            force=req.force,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f'Video processing failed: {exc}') from exc

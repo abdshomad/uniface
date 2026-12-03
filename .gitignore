@@ -1,5 +1,7 @@
 demo_videos
 tmp_*
+media/
+.vector_index/
 .vscode/
 .claude
 

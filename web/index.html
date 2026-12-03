@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>UniFace — All 15 Tasks Demo</title>
+  <title>UniFace — YouTube Video Demo (All 15 Features)</title>
   <style>
     :root {
       color-scheme: dark;
@@ -27,29 +27,35 @@
       display: flex;
     }
     aside {
-      width: 250px;
+      width: 260px;
       flex-shrink: 0;
       background: var(--sidebar);
       border-right: 1px solid var(--border);
-      padding: 1.25rem 0.9rem;
+      padding: 1.1rem 0.85rem;
       position: sticky;
       top: 0;
       height: 100vh;
       overflow-y: auto;
     }
-    .brand { font-size: 1.25rem; font-weight: 700; margin: 0 0 0.2rem; }
-    .brand-sub { font-size: 0.78rem; color: var(--muted); margin: 0 0 1.25rem; }
-    nav { display: flex; flex-direction: column; gap: 0.3rem; }
+    .brand { font-size: 1.2rem; font-weight: 700; margin: 0 0 0.15rem; }
+    .brand-sub { font-size: 0.76rem; color: var(--muted); margin: 0 0 1rem; }
+    .nav-group {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0.85rem 0 0.3rem 0.5rem;
+    }
+    nav { display: flex; flex-direction: column; gap: 0.2rem; }
     nav button {
       width: 100%;
       text-align: left;
       background: transparent;
       color: var(--muted);
       border: 1px solid transparent;
-      border-radius: 8px;
-      padding: 0.55rem 0.75rem;
-      font-size: 0.9rem;
-      font-weight: 500;
+      border-radius: 7px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.86rem;
       cursor: pointer;
     }
     nav button:hover { background: rgba(56, 189, 248, 0.08); color: var(--text); }
@@ -60,154 +66,169 @@
       font-weight: 600;
     }
     .sidebar-links {
-      margin-top: 1.5rem;
-      padding-top: 1rem;
+      margin-top: 1.25rem;
+      padding-top: 0.85rem;
       border-top: 1px solid var(--border);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
+      gap: 0.35rem;
     }
     .sidebar-links a { color: var(--accent); text-decoration: none; }
-    .sidebar-links a:hover { text-decoration: underline; }
     main {
       flex: 1;
-      padding: 1.75rem 2rem;
-      max-width: 1180px;
+      padding: 1.25rem 1.75rem 2rem;
+      max-width: 1240px;
       width: 100%;
-    }
-    .page { display: none; }
-    .page.active { display: block; }
-    h1 { margin: 0 0 0.3rem; font-size: 1.5rem; }
-    .page-desc { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.92rem; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 1.15rem;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 1.15rem;
+      padding: 1rem 1.15rem;
+      margin-bottom: 1rem;
+    }
+    .source-row {
       display: flex;
-      flex-direction: column;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      align-items: end;
     }
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.35rem;
-    }
-    h2 { margin: 0; font-size: 1.05rem; }
-    .endpoint {
-      display: inline-block;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.75rem;
-      color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 6px;
-      padding: 0.12rem 0.45rem;
-      margin-bottom: 0.75rem;
-    }
-    label { display: block; font-size: 0.84rem; color: var(--muted); margin-bottom: 0.3rem; }
-    input[type="file"], input[type="text"], input[type="number"], select {
-      width: 100%;
-      padding: 0.48rem 0.6rem;
+    .field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .field.grow { flex: 1; min-width: 240px; }
+    label { font-size: 0.78rem; color: var(--muted); }
+    input, select {
+      padding: 0.45rem 0.6rem;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: #0b1120;
       color: var(--text);
-      margin-bottom: 0.7rem;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     .btn {
       background: var(--accent);
       color: #082f49;
       border: 0;
       border-radius: 8px;
-      padding: 0.5rem 0.95rem;
+      padding: 0.48rem 0.9rem;
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       cursor: pointer;
     }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-secondary {
       background: #1e293b;
       color: var(--text);
       border: 1px solid var(--border);
     }
-    .btn-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .desc { color: var(--muted); margin: 0.2rem 0 0; font-size: 0.88rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+    .ok { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
+    .err { background: rgba(239, 68, 68, 0.2); color: var(--err); }
+    .warn { background: rgba(56, 189, 248, 0.2); color: var(--accent); }
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 0.85rem;
+    }
+    .video-box {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .video-title {
+      padding: 0.45rem 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      cursor: pointer;
+      display: block;
+    }
+    .controls-bar {
+      display: flex;
+      gap: 0.6rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+    }
     pre {
       background: #0b1120;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 0.65rem;
       overflow-x: auto;
-      max-height: 260px;
-      font-size: 0.8rem;
+      max-height: 240px;
+      font-size: 0.79rem;
       margin: 0.75rem 0 0;
     }
-    .img-row { display: flex; gap: 0.65rem; flex-wrap: wrap; margin-top: 0.75rem; }
-    .img-row img {
-      max-width: 100%;
-      max-height: 280px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    .checker {
-      background-image:
-        linear-gradient(45deg, #1e293b 25%, transparent 25%),
-        linear-gradient(-45deg, #1e293b 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #1e293b 75%),
-        linear-gradient(-45deg, transparent 75%, #1e293b 75%);
-      background-size: 16px 16px;
-      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-    }
-    .badge {
-      display: inline-block;
-      padding: 0.16rem 0.55rem;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 0.76rem;
-    }
-    .ok { background: rgba(34, 197, 94, 0.2); color: var(--ok); }
-    .err { background: rgba(239, 68, 68, 0.2); color: var(--err); }
-    .task-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 0.65rem;
-      margin-top: 1rem;
-    }
-    .task-pill {
-      background: #0b1120;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.65rem 0.8rem;
-      cursor: pointer;
-    }
-    .task-pill:hover { border-color: var(--accent); }
-    .task-pill strong { display: block; font-size: 0.88rem; margin-bottom: 0.15rem; }
-    .task-pill span { font-size: 0.78rem; color: var(--muted); }
-    @media (max-width: 780px) {
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
       body { flex-direction: column; }
       aside { width: 100%; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--border); }
-      main { padding: 1.15rem; }
+      .video-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <aside>
-    <div class="brand">UniFace</div>
-    <div class="brand-sub">All 15 Tasks &bull; GPU Only</div>
+    <div class="brand">UniFace Video</div>
+    <div class="brand-sub">All 15 Tasks &bull; CUDA GPU Only</div>
     <nav id="nav">
-      <button data-page="overview" class="active">Overview &amp; Health</button>
-      <button data-page="find">1. Find &amp; Measure (4)</button>
-      <button data-page="cutout">2. Cut Faces Out (3)</button>
-      <button data-page="pose">3. Head Pose &amp; Gaze (2)</button>
-      <button data-page="attributes">4. Attributes &amp; Liveness (4)</button>
-      <button data-page="identity">5. Recognize, Track &amp; Hide (4)</button>
+      <button data-feature="health">Overview &amp; GPU Health</button>
+
+      <div class="nav-group">Find &amp; Measure</div>
+      <button data-feature="detect" class="active">Face Detection</button>
+      <button data-feature="landmarks">Facial Landmarks</button>
+      <button data-feature="facemesh">Face Mesh (3D)</button>
+      <button data-feature="quality">Face Quality</button>
+
+      <div class="nav-group">Cut Faces Out</div>
+      <button data-feature="parse">Face Parsing (BiSeNet)</button>
+      <button data-feature="segment">Face Segmentation (XSeg)</button>
+      <button data-feature="matting">Portrait Matting</button>
+
+      <div class="nav-group">Head Pose &amp; Gaze</div>
+      <button data-feature="headpose">Head Pose (6D)</button>
+      <button data-feature="gaze">Gaze Estimation</button>
+
+      <div class="nav-group">Attributes &amp; Liveness</div>
+      <button data-feature="demographics">Demographics</button>
+      <button data-feature="emotion">Emotion Recognition</button>
+      <button data-feature="facestate">Face States</button>
+      <button data-feature="spoofing">Anti-Spoofing</button>
+
+      <div class="nav-group">Recognize, Track &amp; Hide</div>
+      <button data-feature="verify">Face Verification (1:1)</button>
+      <button data-feature="vector_store">Vector Store (FAISS)</button>
+      <button data-feature="track">Face Tracking (BYTETracker)</button>
+      <button data-feature="anonymize">Face Anonymization</button>
     </nav>
     <div class="sidebar-links">
       <a href="/docs" target="_blank">Swagger API Docs</a>
@@ -216,374 +237,319 @@
   </aside>
 
   <main>
-    <!-- PAGE 0: OVERVIEW -->
-    <section id="page-overview" class="page active">
-      <h1>UniFace Unified Demo</h1>
-      <p class="page-desc">Simple web UI covering all 15 tasks in README.md, running strictly on NVIDIA CUDA GPU.</p>
-      <div class="card">
-        <div class="card-top">
-          <h2>Service Health</h2>
-          <span id="healthBadge" class="badge">Checking...</span>
+    <!-- Global YouTube Video Source Bar -->
+    <section class="card">
+      <div class="source-row">
+        <div class="field grow">
+          <label for="ytUrl">YouTube URL (downloaded once &amp; cached locally)</label>
+          <input id="ytUrl" type="text" placeholder="https://www.youtube.com/watch?v=..." />
         </div>
-        <div><span class="endpoint">GET /health</span></div>
-        <div><button class="btn" id="healthRefresh" type="button">Refresh</button></div>
-        <pre id="healthOut">Loading...</pre>
+        <div class="field">
+          <label for="cachedSelect">Cached Videos</label>
+          <select id="cachedSelect" style="min-width: 150px;"></select>
+        </div>
+        <div class="field">
+          <label for="clipStart">Start (s)</label>
+          <input id="clipStart" type="number" min="0" step="1" value="0" style="width: 82px;" />
+        </div>
+        <div class="field">
+          <label for="clipDur">Clip (s)</label>
+          <input id="clipDur" type="number" min="1" max="60" step="1" value="10" style="width: 82px;" />
+        </div>
+        <button class="btn" id="loadVideoBtn" type="button">Load Video</button>
       </div>
-      <div class="task-list">
-        <div class="task-pill" data-go="find"><strong>Face Detection</strong><span>RetinaFace, SCRFD, CenterFace, YOLOv5/8, BlazeFace</span></div>
-        <div class="task-pill" data-go="find"><strong>Facial Landmarks</strong><span>2d106det (106) &amp; PIPNet (98)</span></div>
-        <div class="task-pill" data-go="find"><strong>Face Mesh (3D)</strong><span>468-point dense 3D mesh</span></div>
-        <div class="task-pill" data-go="find"><strong>Face Quality</strong><span>eDifFIQA quality score</span></div>
-        <div class="task-pill" data-go="cutout"><strong>Face Parsing</strong><span>BiSeNet 19 semantic classes</span></div>
-        <div class="task-pill" data-go="cutout"><strong>Face Segmentation</strong><span>XSeg occlusion-aware mask</span></div>
-        <div class="task-pill" data-go="cutout"><strong>Portrait Matting</strong><span>MODNet &amp; PP-Matting alpha matte</span></div>
-        <div class="task-pill" data-go="pose"><strong>Head Pose</strong><span>6D rotation pitch / yaw / roll</span></div>
-        <div class="task-pill" data-go="pose"><strong>Gaze Estimation</strong><span>MobileGaze pitch / yaw</span></div>
-        <div class="task-pill" data-go="attributes"><strong>Demographics</strong><span>AgeGender &amp; FairFace (age, sex, race)</span></div>
-        <div class="task-pill" data-go="attributes"><strong>Emotion</strong><span>AffectNet-7 emotion classifier</span></div>
-        <div class="task-pill" data-go="attributes"><strong>Face States</strong><span>Eyes, glasses, sunglasses, mask</span></div>
-        <div class="task-pill" data-go="attributes"><strong>Anti-Spoofing</strong><span>MiniFASNet real vs fake liveness</span></div>
-        <div class="task-pill" data-go="identity"><strong>Face Recognition</strong><span>ArcFace, AdaFace, EdgeFace, etc.</span></div>
-        <div class="task-pill" data-go="identity"><strong>Vector Store</strong><span>FAISS enroll &amp; similarity search</span></div>
-        <div class="task-pill" data-go="identity"><strong>Face Tracking</strong><span>BYTETracker persistent frame IDs</span></div>
-        <div class="task-pill" data-go="identity"><strong>Anonymization</strong><span>BlurFace (5 blur methods)</span></div>
+      <div id="videoMeta" style="margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted);">
+        Loading default YouTube video...
       </div>
     </section>
 
-    <!-- PAGE 1: FIND & MEASURE -->
-    <section id="page-find" class="page">
-      <h1>Find &amp; Measure Faces</h1>
-      <p class="page-desc">Face Detection, Facial Landmarks (106/98), 3D Face Mesh (468), and Face Quality (eDifFIQA).</p>
-      <div class="grid">
-        <div class="card">
-          <div class="card-top"><h2>Face Detection</h2><span class="badge" data-status="detect"></span></div>
-          <div><span class="endpoint">POST /api/detect</span></div>
-          <form data-api="/api/detect" data-key="detect">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Detector Model</label>
-            <select name="model">
-              <option value="retinaface">RetinaFace</option>
-              <option value="scrfd">SCRFD</option>
-              <option value="centerface">CenterFace</option>
-              <option value="yolov5">YOLOv5-Face</option>
-              <option value="yolov8">YOLOv8-Face</option>
-              <option value="blazeface">BlazeFace</option>
-            </select>
-            <button class="btn" type="submit">Detect Faces</button>
-          </form>
-          <div class="img-row" data-imgs="detect"></div>
-          <pre data-out="detect">Upload an image to detect faces.</pre>
+    <!-- Health View -->
+    <section id="healthView" class="card hidden">
+      <div class="header-row">
+        <div>
+          <h1>Service &amp; GPU Health</h1>
+          <p class="desc">Live CUDAExecutionProvider &amp; PyTorch CUDA status.</p>
         </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Facial Landmarks</h2><span class="badge" data-status="landmarks"></span></div>
-          <div><span class="endpoint">POST /api/landmarks</span></div>
-          <form data-api="/api/landmarks" data-key="landmarks">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Landmark Model</label>
-            <select name="model">
-              <option value="landmark106">2d106det (106 pts)</option>
-              <option value="pipnet">PIPNet (98 pts)</option>
-            </select>
-            <button class="btn" type="submit">Predict Landmarks</button>
-          </form>
-          <div class="img-row" data-imgs="landmarks"></div>
-          <pre data-out="landmarks">Upload an image to predict facial landmarks.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Face Mesh (3D)</h2><span class="badge" data-status="facemesh"></span></div>
-          <div><span class="endpoint">POST /api/facemesh</span></div>
-          <form data-api="/api/facemesh" data-key="facemesh">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Render Mode</label>
-            <select name="mode">
-              <option value="partial">Partial (contours)</option>
-              <option value="full">Full tessellation</option>
-              <option value="points">Points only</option>
-            </select>
-            <button class="btn" type="submit">Run Face Mesh</button>
-          </form>
-          <div class="img-row" data-imgs="facemesh"></div>
-          <pre data-out="facemesh">Upload an image to render the 468-point 3D mesh.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Face Quality (eDifFIQA)</h2><span class="badge" data-status="quality"></span></div>
-          <div><span class="endpoint">POST /api/quality</span></div>
-          <form data-api="/api/quality" data-key="quality">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Score Quality</button>
-          </form>
-          <div class="img-row" data-imgs="quality"></div>
-          <pre data-out="quality">Upload an image to estimate face quality [0, 1].</pre>
-        </div>
+        <span id="healthBadge" class="badge">Checking...</span>
       </div>
+      <button class="btn" id="healthRefresh" type="button">Refresh Health</button>
+      <pre id="healthOut">Loading...</pre>
     </section>
 
-    <!-- PAGE 2: CUT FACES OUT -->
-    <section id="page-cutout" class="page">
-      <h1>Cut Faces Out</h1>
-      <p class="page-desc">Face Parsing (BiSeNet 19-class), Face Segmentation (XSeg), and Portrait Matting (MODNet / PP-Matting).</p>
-      <div class="grid">
-        <div class="card">
-          <div class="card-top"><h2>Face Parsing (BiSeNet)</h2><span class="badge" data-status="parse"></span></div>
-          <div><span class="endpoint">POST /api/parse</span></div>
-          <form data-api="/api/parse" data-key="parse">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Parse Face</button>
-          </form>
-          <div class="img-row" data-imgs="parse"></div>
-          <pre data-out="parse">Upload an image for 19-class semantic face parsing.</pre>
+    <!-- Unified Feature Video Workspace -->
+    <section id="featureView" class="card">
+      <div class="header-row">
+        <div>
+          <h1 id="featTitle">Face Detection</h1>
+          <p class="desc" id="featDesc">Detect faces frame-by-frame on GPU.</p>
         </div>
+        <span id="featStatus" class="badge warn">Ready</span>
+      </div>
 
-        <div class="card">
-          <div class="card-top"><h2>Face Segmentation (XSeg)</h2><span class="badge" data-status="segment"></span></div>
-          <div><span class="endpoint">POST /api/segment</span></div>
-          <form data-api="/api/segment" data-key="segment">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Segment Face</button>
-          </form>
-          <div class="img-row" data-imgs="segment"></div>
-          <pre data-out="segment">Upload an image for XSeg occlusion-aware masking.</pre>
+      <div class="source-row" id="featOptions"></div>
+
+      <div class="controls-bar">
+        <button class="btn" id="runFeatBtn" type="button">Run Feature on Video</button>
+        <button class="btn btn-secondary" id="syncPlayBtn" type="button" disabled>Play Both</button>
+        <button class="btn btn-secondary" id="syncRestartBtn" type="button" disabled>Restart Both</button>
+        <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;margin-left:auto;">
+          <input id="forceReprocess" type="checkbox" style="width:auto;margin:0;" /> Force re-process (ignore cache)
+        </label>
+      </div>
+
+      <div class="video-grid">
+        <div class="video-box">
+          <div class="video-title">
+            <span>Original Video</span>
+            <span id="origInfo">Click video to play/pause</span>
+          </div>
+          <video id="origVideo" controls playsinline preload="metadata"></video>
         </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Portrait Matting</h2><span class="badge" data-status="matting"></span></div>
-          <div><span class="endpoint">POST /api/matting</span></div>
-          <form data-api="/api/matting" data-key="matting">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Matting Model</label>
-            <select name="model">
-              <option value="modnet">MODNet</option>
-              <option value="ppmatting">PP-Matting v2</option>
-            </select>
-            <button class="btn" type="submit">Extract Matte</button>
-          </form>
-          <div class="img-row" data-imgs="matting"></div>
-          <pre data-out="matting">Upload a portrait for trimap-free background removal.</pre>
+        <div class="video-box">
+          <div class="video-title">
+            <span id="procLabel">Processed / Detection</span>
+            <span id="procInfo">Click "Run Feature"</span>
+          </div>
+          <video id="procVideo" controls muted playsinline preload="metadata"></video>
         </div>
       </div>
-    </section>
 
-    <!-- PAGE 3: HEAD POSE & GAZE -->
-    <section id="page-pose" class="page">
-      <h1>Head Pose &amp; Gaze</h1>
-      <p class="page-desc">Read where a head is pointing (pitch / yaw / roll) and where eyes are looking (MobileGaze).</p>
-      <div class="grid">
-        <div class="card">
-          <div class="card-top"><h2>Head Pose Estimation</h2><span class="badge" data-status="headpose"></span></div>
-          <div><span class="endpoint">POST /api/headpose</span></div>
-          <form data-api="/api/headpose" data-key="headpose">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Visualization</label>
-            <select name="draw_type">
-              <option value="cube">3D Cube</option>
-              <option value="axis">3D Axis</option>
-            </select>
-            <button class="btn" type="submit">Estimate Head Pose</button>
-          </form>
-          <div class="img-row" data-imgs="headpose"></div>
-          <pre data-out="headpose">Upload an image to estimate pitch, yaw, and roll.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Gaze Estimation</h2><span class="badge" data-status="gaze"></span></div>
-          <div><span class="endpoint">POST /api/gaze</span></div>
-          <form data-api="/api/gaze" data-key="gaze">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Estimate Gaze</button>
-          </form>
-          <div class="img-row" data-imgs="gaze"></div>
-          <pre data-out="gaze">Upload an image to estimate 3D gaze direction.</pre>
-        </div>
-      </div>
-    </section>
-
-    <!-- PAGE 4: ATTRIBUTES & LIVENESS -->
-    <section id="page-attributes" class="page">
-      <h1>Read a Face &amp; Anti-Spoofing</h1>
-      <p class="page-desc">Demographics (AgeGender / FairFace), Emotion (AffectNet), Face States (FaceAttribNet), and Liveness (MiniFASNet).</p>
-      <div class="grid">
-        <div class="card">
-          <div class="card-top"><h2>Demographics</h2><span class="badge" data-status="demographics"></span></div>
-          <div><span class="endpoint">POST /api/demographics</span></div>
-          <form data-api="/api/demographics" data-key="demographics">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Model</label>
-            <select name="model">
-              <option value="fairface">FairFace (age group, sex, race)</option>
-              <option value="age_gender">AgeGender (exact age, sex)</option>
-            </select>
-            <button class="btn" type="submit">Predict Demographics</button>
-          </form>
-          <div class="img-row" data-imgs="demographics"></div>
-          <pre data-out="demographics">Upload an image to predict age, sex, and race.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Emotion Recognition</h2><span class="badge" data-status="emotion"></span></div>
-          <div><span class="endpoint">POST /api/emotion</span></div>
-          <form data-api="/api/emotion" data-key="emotion">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Predict Emotion</button>
-          </form>
-          <div class="img-row" data-imgs="emotion"></div>
-          <pre data-out="emotion">Upload an image to classify facial emotion.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Face States</h2><span class="badge" data-status="facestate"></span></div>
-          <div><span class="endpoint">POST /api/facestate</span></div>
-          <form data-api="/api/facestate" data-key="facestate">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Predict Face States</button>
-          </form>
-          <div class="img-row" data-imgs="facestate"></div>
-          <pre data-out="facestate">Checks eyes open, eyeglasses, sunglasses, and mask.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Anti-Spoofing (Liveness)</h2><span class="badge" data-status="spoofing"></span></div>
-          <div><span class="endpoint">POST /api/spoofing</span></div>
-          <form data-api="/api/spoofing" data-key="spoofing">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Check Liveness</button>
-          </form>
-          <div class="img-row" data-imgs="spoofing"></div>
-          <pre data-out="spoofing">Detect whether a face is Real or Fake/Replay.</pre>
-        </div>
-      </div>
-    </section>
-
-    <!-- PAGE 5: RECOGNIZE, SEARCH, TRACK & HIDE -->
-    <section id="page-identity" class="page">
-      <h1>Recognize, Search, Track &amp; Hide</h1>
-      <p class="page-desc">Face Verification &amp; Embeddings, FAISS Vector Store, BYTETracker Multi-Frame Tracking, and Face Anonymization.</p>
-      <div class="grid">
-        <div class="card">
-          <div class="card-top"><h2>Face Verification (1:1)</h2><span class="badge" data-status="verify"></span></div>
-          <div><span class="endpoint">POST /api/verify</span></div>
-          <form data-api="/api/verify" data-key="verify">
-            <label>Image 1</label><input type="file" name="image1" accept="image/*" required />
-            <label>Image 2</label><input type="file" name="image2" accept="image/*" required />
-            <label>Recognizer Model</label>
-            <select name="model">
-              <option value="arcface">ArcFace</option>
-              <option value="adaface">AdaFace</option>
-              <option value="edgeface">EdgeFace</option>
-              <option value="mobileface">MobileFace</option>
-              <option value="sphereface">SphereFace</option>
-              <option value="auraface">AuraFace</option>
-              <option value="hyperface">HyperFace</option>
-            </select>
-            <label>Cosine Threshold</label><input type="number" name="threshold" step="0.01" value="0.4" />
-            <button class="btn" type="submit">Verify Match</button>
-          </form>
-          <pre data-out="verify">Compare two face images for identity match.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Extract Embedding</h2><span class="badge" data-status="embed"></span></div>
-          <div><span class="endpoint">POST /api/embed</span></div>
-          <form data-api="/api/embed" data-key="embed">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Recognizer Model</label>
-            <select name="model">
-              <option value="arcface">ArcFace</option>
-              <option value="adaface">AdaFace</option>
-              <option value="edgeface">EdgeFace</option>
-              <option value="mobileface">MobileFace</option>
-              <option value="sphereface">SphereFace</option>
-              <option value="auraface">AuraFace</option>
-              <option value="hyperface">HyperFace</option>
-            </select>
-            <button class="btn" type="submit">Extract Embedding</button>
-          </form>
-          <pre data-out="embed">Extract normalized embedding vector for primary face.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>FAISS Vector Store</h2><span class="badge" data-status="store"></span></div>
-          <div><span class="endpoint">POST /api/store/add &amp; /search</span></div>
-          <form id="storeAddForm">
-            <label>Enroll Label</label><input type="text" name="label" placeholder="e.g. Niels Bohr" required />
-            <label>Enroll Face Image</label><input type="file" name="file" accept="image/*" required />
-            <button class="btn" type="submit">Enroll Face</button>
-          </form>
-          <hr style="border:0;border-top:1px solid var(--border);margin:0.85rem 0;" />
-          <form id="storeSearchForm">
-            <label>Query Face Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Threshold</label><input type="number" name="threshold" step="0.01" value="0.4" />
-            <div class="btn-row">
-              <button class="btn" type="submit">Search Store</button>
-              <button class="btn btn-secondary" id="storeListBtn" type="button">List</button>
-              <button class="btn btn-secondary" id="storeClearBtn" type="button">Clear</button>
-            </div>
-          </form>
-          <pre id="storeOut">Enroll faces, then search by image.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Face Tracking (BYTETracker)</h2><span class="badge" data-status="track"></span></div>
-          <div><span class="endpoint">POST /api/track</span></div>
-          <form id="trackForm">
-            <label>Select Multiple Ordered Frames</label>
-            <input type="file" name="files" accept="image/*" multiple required />
-            <button class="btn" type="submit">Track Across Frames</button>
-          </form>
-          <div class="img-row" id="trackImgs"></div>
-          <pre id="trackOut">Select 2+ image frames to assign persistent track IDs.</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-top"><h2>Face Anonymization</h2><span class="badge" data-status="anonymize"></span></div>
-          <div><span class="endpoint">POST /api/anonymize</span></div>
-          <form data-api="/api/anonymize" data-key="anonymize">
-            <label>Image</label><input type="file" name="file" accept="image/*" required />
-            <label>Blur Method</label>
-            <select name="method">
-              <option value="pixelate">Pixelate</option>
-              <option value="gaussian">Gaussian</option>
-              <option value="elliptical">Elliptical</option>
-              <option value="median">Median</option>
-              <option value="blackout">Blackout</option>
-            </select>
-            <button class="btn" type="submit">Anonymize Faces</button>
-          </form>
-          <div class="img-row" data-imgs="anonymize"></div>
-          <pre data-out="anonymize">Hide faces using any of the 5 BlurFace methods.</pre>
-        </div>
-      </div>
+      <pre id="featOut">Select a feature and click "Run Feature on Video" to process the clip on GPU.</pre>
     </section>
   </main>
 
   <script>
-    function showPage(pageId) {
-      document.querySelectorAll('.page').forEach((el) => el.classList.remove('active'));
-      document.querySelectorAll('#nav button').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.page === pageId);
-      });
-      const target = document.getElementById(`page-${pageId}`);
-      if (target) target.classList.add('active');
+    const FEATURES = {
+      detect: {
+        title: 'Face Detection',
+        desc: 'Detect faces and 5-point landmarks frame-by-frame.',
+        options: [{ name: 'model', label: 'Detector', type: 'select', values: ['retinaface', 'scrfd', 'centerface', 'yolov5', 'yolov8', 'blazeface'] }],
+      },
+      landmarks: {
+        title: 'Facial Landmarks',
+        desc: 'Predict 106-point (2d106det) or 98-point (PIPNet) dense landmarks.',
+        options: [{ name: 'model', label: 'Model', type: 'select', values: ['landmark106', 'pipnet'] }],
+      },
+      facemesh: {
+        title: 'Face Mesh (3D)',
+        desc: '468-point 3D facial mesh overlay.',
+        options: [{ name: 'mode', label: 'Render Mode', type: 'select', values: ['partial', 'full', 'points'] }],
+      },
+      quality: {
+        title: 'Face Quality (eDifFIQA)',
+        desc: 'Estimate per-face image quality score [0, 1].',
+        options: [],
+      },
+      parse: {
+        title: 'Face Parsing (BiSeNet)',
+        desc: '19-class semantic face parsing overlay.',
+        options: [],
+      },
+      segment: {
+        title: 'Face Segmentation (XSeg)',
+        desc: 'Occlusion-aware XSeg face mask overlay.',
+        options: [],
+      },
+      matting: {
+        title: 'Portrait Matting',
+        desc: 'Trimap-free foreground extraction over dark studio backdrop.',
+        options: [{ name: 'model', label: 'Model', type: 'select', values: ['modnet', 'ppmatting'] }],
+      },
+      headpose: {
+        title: 'Head Pose Estimation (6D)',
+        desc: 'Estimate 3D pitch, yaw, and roll with cube or axis overlay.',
+        options: [{ name: 'draw_type', label: 'Overlay', type: 'select', values: ['cube', 'axis'] }],
+      },
+      gaze: {
+        title: 'Gaze Estimation (MobileGaze)',
+        desc: 'Estimate 3D gaze direction vectors.',
+        options: [],
+      },
+      demographics: {
+        title: 'Demographics',
+        desc: 'Predict age / age group, sex, and race (FairFace or AgeGender).',
+        options: [{ name: 'model', label: 'Model', type: 'select', values: ['fairface', 'age_gender'] }],
+      },
+      emotion: {
+        title: 'Emotion Recognition (AffectNet)',
+        desc: 'Classify facial emotion on CUDA PyTorch.',
+        options: [],
+      },
+      facestate: {
+        title: 'Face States (FaceAttribNet)',
+        desc: 'Detect eyes open, eyeglasses, sunglasses, and mask.',
+        options: [],
+      },
+      spoofing: {
+        title: 'Anti-Spoofing (MiniFASNet)',
+        desc: 'Classify each face as Real or Fake/Replay.',
+        options: [],
+      },
+      verify: {
+        title: 'Face Verification (1:1)',
+        desc: 'Auto-locks the first detected face as reference (top-left inset) and verifies every face in the video.',
+        options: [
+          { name: 'model', label: 'Recognizer', type: 'select', values: ['arcface', 'adaface', 'edgeface', 'mobileface', 'sphereface', 'auraface', 'hyperface'] },
+          { name: 'threshold', label: 'Threshold', type: 'number', value: '0.4', step: '0.05' },
+        ],
+      },
+      vector_store: {
+        title: 'Vector Store (FAISS)',
+        desc: 'Auto-enrolls distinct faces into FAISS as Person #1, #2, ... and identifies them live across the video.',
+        options: [
+          { name: 'model', label: 'Recognizer', type: 'select', values: ['arcface', 'adaface', 'edgeface', 'mobileface', 'sphereface', 'auraface', 'hyperface'] },
+          { name: 'threshold', label: 'Threshold', type: 'number', value: '0.4', step: '0.05' },
+        ],
+      },
+      track: {
+        title: 'Face Tracking (BYTETracker)',
+        desc: 'Assigns persistent track IDs across video frames.',
+        options: [],
+      },
+      anonymize: {
+        title: 'Face Anonymization (BlurFace)',
+        desc: 'Hide detected faces using any of the 5 BlurFace methods.',
+        options: [{ name: 'method', label: 'Blur Method', type: 'select', values: ['pixelate', 'gaussian', 'elliptical', 'median', 'blackout'] }],
+      },
+    };
+
+    let currentFeature = 'detect';
+    let currentVideoId = null;
+    let isSyncing = false;
+
+    const ytUrlEl = document.getElementById('ytUrl');
+    const cachedSelectEl = document.getElementById('cachedSelect');
+    const clipStartEl = document.getElementById('clipStart');
+    const clipDurEl = document.getElementById('clipDur');
+    const videoMetaEl = document.getElementById('videoMeta');
+    const origVideo = document.getElementById('origVideo');
+    const procVideo = document.getElementById('procVideo');
+    const syncPlayBtn = document.getElementById('syncPlayBtn');
+    const syncRestartBtn = document.getElementById('syncRestartBtn');
+    const featStatus = document.getElementById('featStatus');
+    const featOut = document.getElementById('featOut');
+
+    function setStatus(cls, text) {
+      featStatus.className = `badge ${cls}`;
+      featStatus.textContent = text;
     }
 
-    document.querySelectorAll('#nav button').forEach((btn) => {
-      btn.addEventListener('click', () => showPage(btn.dataset.page));
+    // Synced playback helpers
+    function toggleSyncedPlay() {
+      if (!origVideo.src) return;
+      if (origVideo.paused) {
+        if (procVideo.src) procVideo.currentTime = origVideo.currentTime;
+        origVideo.play();
+        if (procVideo.src) procVideo.play();
+        syncPlayBtn.textContent = 'Pause Both';
+      } else {
+        origVideo.pause();
+        if (procVideo.src) procVideo.pause();
+        syncPlayBtn.textContent = 'Play Both';
+      }
+    }
+
+    origVideo.addEventListener('click', (e) => { e.preventDefault(); toggleSyncedPlay(); });
+    procVideo.addEventListener('click', (e) => { e.preventDefault(); toggleSyncedPlay(); });
+    origVideo.addEventListener('play', () => {
+      if (isSyncing) return;
+      isSyncing = true;
+      if (procVideo.src) { procVideo.currentTime = origVideo.currentTime; procVideo.play().catch(() => {}); }
+      syncPlayBtn.textContent = 'Pause Both';
+      isSyncing = false;
     });
-    document.querySelectorAll('[data-go]').forEach((el) => {
-      el.addEventListener('click', () => showPage(el.dataset.go));
+    origVideo.addEventListener('pause', () => {
+      if (isSyncing) return;
+      isSyncing = true;
+      if (procVideo.src) procVideo.pause();
+      syncPlayBtn.textContent = 'Play Both';
+      isSyncing = false;
+    });
+    origVideo.addEventListener('seeked', () => {
+      if (isSyncing || !procVideo.src) return;
+      isSyncing = true;
+      procVideo.currentTime = origVideo.currentTime;
+      isSyncing = false;
+    });
+    procVideo.addEventListener('seeked', () => {
+      if (isSyncing || !origVideo.src) return;
+      isSyncing = true;
+      origVideo.currentTime = procVideo.currentTime;
+      isSyncing = false;
+    });
+    syncPlayBtn.addEventListener('click', toggleSyncedPlay);
+    syncRestartBtn.addEventListener('click', () => {
+      origVideo.currentTime = 0;
+      if (procVideo.src) procVideo.currentTime = 0;
+      origVideo.play();
+      if (procVideo.src) procVideo.play();
+      syncPlayBtn.textContent = 'Pause Both';
+    });
+
+    function renderFeature(feat) {
+      currentFeature = feat;
+      document.querySelectorAll('#nav button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.feature === feat);
+      });
+      if (feat === 'health') {
+        document.getElementById('healthView').classList.remove('hidden');
+        document.getElementById('featureView').classList.add('hidden');
+        loadHealth();
+        return;
+      }
+      document.getElementById('healthView').classList.add('hidden');
+      document.getElementById('featureView').classList.remove('hidden');
+      const cfg = FEATURES[feat];
+      document.getElementById('featTitle').textContent = cfg.title;
+      document.getElementById('featDesc').textContent = cfg.desc;
+      document.getElementById('procLabel').textContent = `Processed — ${cfg.title}`;
+      document.getElementById('procInfo').textContent = 'Click "Run Feature"';
+      procVideo.removeAttribute('src');
+      procVideo.load();
+      setStatus('warn', 'Ready');
+
+      const optBox = document.getElementById('featOptions');
+      optBox.innerHTML = '';
+      for (const opt of cfg.options) {
+        const div = document.createElement('div');
+        div.className = 'field';
+        const lbl = document.createElement('label');
+        lbl.textContent = opt.label;
+        div.appendChild(lbl);
+        if (opt.type === 'select') {
+          const sel = document.createElement('select');
+          sel.name = opt.name;
+          for (const val of opt.values) {
+            const o = document.createElement('option');
+            o.value = val;
+            o.textContent = val;
+            sel.appendChild(o);
+          }
+          div.appendChild(sel);
+        } else {
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.name = opt.name;
+          inp.value = opt.value || '0.4';
+          inp.step = opt.step || '0.05';
+          inp.style.width = '100px';
+          div.appendChild(inp);
+        }
+        optBox.appendChild(div);
+      }
+    }
+
+    document.querySelectorAll('#nav button').forEach((b) => {
+      b.addEventListener('click', () => renderFeature(b.dataset.feature));
     });
 
     async function loadHealth() {
       const out = document.getElementById('healthOut');
       const badge = document.getElementById('healthBadge');
-      badge.className = 'badge';
-      badge.textContent = 'Checking...';
       try {
         const res = await fetch('/health');
         const data = await res.json();
-        badge.className = res.ok && data.status === 'ok' ? 'badge ok' : 'badge err';
+        badge.className = res.ok ? 'badge ok' : 'badge err';
         badge.textContent = res.ok ? 'GPU ONLINE' : `HTTP ${res.status}`;
         out.textContent = JSON.stringify(data, null, 2);
       } catch (err) {
@@ -593,116 +559,133 @@
       }
     }
     document.getElementById('healthRefresh').addEventListener('click', loadHealth);
-    loadHealth();
 
-    function setBadge(key, ok, text) {
-      const el = document.querySelector(`[data-status="${key}"]`);
-      if (!el) return;
-      el.className = `badge ${ok ? 'ok' : 'err'}`;
-      el.textContent = text;
+    async function refreshVideoList(selectId = null) {
+      const res = await fetch('/api/video/list');
+      const data = await res.json();
+      if (!ytUrlEl.value) ytUrlEl.value = data.default_url;
+      cachedSelectEl.innerHTML = '';
+      for (const v of data.videos) {
+        const o = document.createElement('option');
+        o.value = v.video_id;
+        o.textContent = `${v.video_id} (${v.width}x${v.height}, ${v.duration}s)`;
+        o.dataset.url = v.url;
+        cachedSelectEl.appendChild(o);
+      }
+      const targetId = selectId || data.default_video_id;
+      if ([...cachedSelectEl.options].some((o) => o.value === targetId)) {
+        cachedSelectEl.value = targetId;
+        currentVideoId = targetId;
+      }
+      return data;
     }
 
-    document.querySelectorAll('form[data-api]').forEach((form) => {
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const api = form.dataset.api;
-        const key = form.dataset.key;
-        const out = document.querySelector(`[data-out="${key}"]`);
-        const imgBox = document.querySelector(`[data-imgs="${key}"]`);
-        if (imgBox) imgBox.innerHTML = '';
-        out.textContent = 'Running on GPU...';
-        setBadge(key, true, 'Running...');
-        try {
-          const res = await fetch(api, { method: 'POST', body: new FormData(form) });
-          const data = await res.json();
-          if (imgBox) {
-            for (const field of ['annotated_image', 'cutout_image', 'matte_image', 'mask_image']) {
-              if (data[field]) {
-                const img = document.createElement('img');
-                img.src = data[field];
-                img.alt = field;
-                if (field === 'cutout_image') img.classList.add('checker');
-                imgBox.appendChild(img);
-                delete data[field];
-              }
-            }
-          }
-          if (Array.isArray(data.embedding) && data.embedding.length > 8) {
-            data.embedding_preview = data.embedding.slice(0, 8);
-            data.embedding = `[${data.embedding.length} floats]`;
-          }
-          if (typeof data.verified === 'boolean') {
-            setBadge(key, data.verified, data.verified ? `MATCH (${data.similarity})` : `NO MATCH (${data.similarity})`);
-          } else if (res.ok) {
-            setBadge(key, true, data.elapsed_ms ? `${data.elapsed_ms} ms` : 'OK');
-          } else {
-            setBadge(key, false, `HTTP ${res.status}`);
-          }
-          out.textContent = JSON.stringify(data, null, 2);
-        } catch (err) {
-          setBadge(key, false, 'ERROR');
-          out.textContent = String(err);
-        }
+    async function ensureOriginalClip() {
+      if (!currentVideoId) return;
+      const res = await fetch('/api/video/clip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          video_id: currentVideoId,
+          start_sec: Number(clipStartEl.value || 0),
+          duration_sec: Number(clipDurEl.value || 10),
+        }),
       });
-    });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Clip load failed');
+      origVideo.src = data.original_url;
+      origVideo.load();
+      syncPlayBtn.disabled = false;
+      syncRestartBtn.disabled = false;
+      document.getElementById('origInfo').textContent = `${data.width}x${data.height} @ ${data.fps}fps (${data.duration}s)`;
+      videoMetaEl.textContent = `Active video: ${currentVideoId} | Clip: ${data.start_sec}s → ${(data.start_sec + data.duration_sec).toFixed(1)}s (cached locally)`;
+    }
 
-    // Vector store handlers
-    const storeOut = document.getElementById('storeOut');
-    document.getElementById('storeAddForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      storeOut.textContent = 'Enrolling...';
-      const res = await fetch('/api/store/add', { method: 'POST', body: new FormData(e.target) });
-      const data = await res.json();
-      setBadge('store', res.ok, res.ok ? `${data.total_entries} enrolled` : `HTTP ${res.status}`);
-      storeOut.textContent = JSON.stringify(data, null, 2);
-    });
-    document.getElementById('storeSearchForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      storeOut.textContent = 'Searching...';
-      const res = await fetch('/api/store/search', { method: 'POST', body: new FormData(e.target) });
-      const data = await res.json();
-      setBadge('store', Boolean(data.matched), data.matched ? `MATCH: ${data.match.label}` : 'NO MATCH');
-      storeOut.textContent = JSON.stringify(data, null, 2);
-    });
-    document.getElementById('storeListBtn').addEventListener('click', async () => {
-      const res = await fetch('/api/store/list');
-      const data = await res.json();
-      setBadge('store', res.ok, `${data.total_entries} entries`);
-      storeOut.textContent = JSON.stringify(data, null, 2);
-    });
-    document.getElementById('storeClearBtn').addEventListener('click', async () => {
-      const res = await fetch('/api/store/clear', { method: 'DELETE' });
-      const data = await res.json();
-      setBadge('store', res.ok, 'Cleared');
-      storeOut.textContent = JSON.stringify(data, null, 2);
-    });
-
-    // Multi-frame tracking handler
-    document.getElementById('trackForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const out = document.getElementById('trackOut');
-      const imgBox = document.getElementById('trackImgs');
-      imgBox.innerHTML = '';
-      out.textContent = 'Tracking frames...';
-      const res = await fetch('/api/track', { method: 'POST', body: new FormData(e.target) });
-      const data = await res.json();
-      if (Array.isArray(data.frames)) {
-        data.frames = data.frames.map((fr) => {
-          if (fr.annotated_image) {
-            const img = document.createElement('img');
-            img.src = fr.annotated_image;
-            img.alt = `Frame ${fr.frame}`;
-            imgBox.appendChild(img);
-            const copy = { ...fr };
-            delete copy.annotated_image;
-            return copy;
-          }
-          return fr;
+    document.getElementById('loadVideoBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('loadVideoBtn');
+      btn.disabled = true;
+      videoMetaEl.textContent = 'Downloading / loading YouTube video...';
+      try {
+        const res = await fetch('/api/video/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: ytUrlEl.value }),
         });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Download failed');
+        currentVideoId = data.video_id;
+        await refreshVideoList(currentVideoId);
+        await ensureOriginalClip();
+      } catch (err) {
+        videoMetaEl.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
       }
-      setBadge('track', res.ok, res.ok ? `${data.frame_count} frames` : `HTTP ${res.status}`);
-      out.textContent = JSON.stringify(data, null, 2);
     });
+
+    cachedSelectEl.addEventListener('change', async () => {
+      const opt = cachedSelectEl.selectedOptions[0];
+      if (!opt) return;
+      currentVideoId = opt.value;
+      ytUrlEl.value = opt.dataset.url || '';
+      await ensureOriginalClip();
+    });
+
+    document.getElementById('runFeatBtn').addEventListener('click', async () => {
+      if (!currentVideoId) return;
+      const btn = document.getElementById('runFeatBtn');
+      btn.disabled = true;
+      setStatus('warn', 'Processing on GPU...');
+      featOut.textContent = `Running ${currentFeature} on GPU... (first run caches MP4 on disk)`;
+      const payload = {
+        video_id: currentVideoId,
+        feature: currentFeature,
+        start_sec: Number(clipStartEl.value || 0),
+        duration_sec: Number(clipDurEl.value || 10),
+        force: document.getElementById('forceReprocess').checked,
+      };
+      document.querySelectorAll('#featOptions select, #featOptions input').forEach((el) => {
+        if (el.name) payload[el.name] = el.type === 'number' ? Number(el.value) : el.value;
+      });
+      try {
+        const res = await fetch('/api/video/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        origVideo.src = data.original_url;
+        procVideo.src = `${data.processed_url}?t=${Date.now()}`;
+        origVideo.load();
+        procVideo.load();
+        syncPlayBtn.disabled = false;
+        syncRestartBtn.disabled = false;
+        document.getElementById('procInfo').textContent = `${data.cached ? 'Cached' : `${data.processing_sec}s (${data.processing_fps} fps)`} — click to play`;
+        setStatus('ok', data.cached ? 'Cached (instant)' : `Done in ${data.processing_sec}s`);
+        featOut.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        setStatus('err', 'Error');
+        featOut.textContent = String(err);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Initial boot: load default video list & original clip
+    (async () => {
+      renderFeature('detect');
+      try {
+        const data = await refreshVideoList();
+        if (currentVideoId) {
+          await ensureOriginalClip();
+        } else {
+          document.getElementById('loadVideoBtn').click();
+        }
+      } catch (err) {
+        videoMetaEl.textContent = `Init error: ${err.message}`;
+      }
+    })();
   </script>
 </body>
 </html>

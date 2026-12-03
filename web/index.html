@@ -281,8 +281,8 @@
           <input id="clipStart" type="number" min="0" step="1" value="0" style="width: 82px;" />
         </div>
         <div class="field">
-          <label for="clipDur">Clip (s)</label>
-          <input id="clipDur" type="number" min="1" max="60" step="1" value="10" style="width: 82px;" />
+          <label for="clipDur">Clip (s, 0=full)</label>
+          <input id="clipDur" type="number" min="0" step="1" value="0" style="width: 96px;" />
         </div>
         <button class="btn" id="loadVideoBtn" type="button">Load Video</button>
       </div>
@@ -628,7 +628,7 @@
         body: JSON.stringify({
           video_id: currentVideoId,
           start_sec: Number(clipStartEl.value || 0),
-          duration_sec: Number(clipDurEl.value || 10),
+          duration_sec: Number(clipDurEl.value || 0),
         }),
       });
       const data = await res.json();
@@ -638,7 +638,10 @@
       syncPlayBtn.disabled = false;
       syncRestartBtn.disabled = false;
       document.getElementById('origInfo').textContent = `${data.width}x${data.height} @ ${data.fps}fps (${data.duration}s)`;
-      videoMetaEl.textContent = `Active video: ${currentVideoId} | Clip: ${data.start_sec}s → ${(data.start_sec + data.duration_sec).toFixed(1)}s (cached locally)`;
+      const clipLabel = data.duration_sec > 0
+        ? `${data.start_sec}s → ${(data.start_sec + data.duration_sec).toFixed(1)}s`
+        : `${data.start_sec}s → end (${data.duration}s full)`;
+      videoMetaEl.textContent = `Active video: ${currentVideoId} | Clip: ${clipLabel} (cached locally)`;
     }
 
     document.getElementById('loadVideoBtn').addEventListener('click', async () => {
@@ -690,7 +693,7 @@
         video_id: currentVideoId,
         feature: currentFeature,
         start_sec: Number(clipStartEl.value || 0),
-        duration_sec: Number(clipDurEl.value || 10),
+        duration_sec: Number(clipDurEl.value || 0),
         force: document.getElementById('forceReprocess').checked,
       };
       document.querySelectorAll('#featOptions select, #featOptions input').forEach((el) => {

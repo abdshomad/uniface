@@ -36,7 +36,7 @@ PROCESSED_DIR = MEDIA_ROOT / 'processed'
 
 DEFAULT_YOUTUBE_URL = os.getenv('DEFAULT_YOUTUBE_URL', 'https://www.youtube.com/watch?v=TcBJ8EmIhYk')
 DEFAULT_CLIP_START = float(os.getenv('DEFAULT_CLIP_START', '0'))
-DEFAULT_CLIP_DURATION = float(os.getenv('DEFAULT_CLIP_DURATION', '10'))
+DEFAULT_CLIP_DURATION = float(os.getenv('DEFAULT_CLIP_DURATION', '0'))
 
 YT_ID_RE = re.compile(
     r'(?:youtube\.com/(?:watch\?.*v=|shorts/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})'
@@ -217,16 +217,20 @@ def list_downloaded_videos() -> list[dict[str, Any]]:
     return items
 
 
-def ensure_clip(video_id: str, start_sec: float = 0.0, duration_sec: float = 10.0) -> dict[str, Any]:
-    """Create (or reuse cached) browser-playable H.264 MP4 clip for the requested window."""
+def ensure_clip(video_id: str, start_sec: float = 0.0, duration_sec: float = 0.0) -> dict[str, Any]:
+    """Create (or reuse cached) browser-playable H.264 MP4 clip.
+
+    Pass ``duration_sec <= 0`` to process the entire video from ``start_sec`` to the end.
+    """
     _ensure_dirs()
     src_path = VIDEOS_DIR / f'{video_id}.mp4'
     if not src_path.exists():
         raise FileNotFoundError(f'Video {video_id!r} is not downloaded yet.')
 
     start_sec = max(0.0, round(float(start_sec), 2))
-    duration_sec = max(1.0, min(60.0, round(float(duration_sec), 2)))
-    clip_name = f'{video_id}_s{start_sec:.2f}_d{duration_sec:.2f}.mp4'
+    duration_sec = max(0.0, round(float(duration_sec), 2))
+    dur_tag = 'full' if duration_sec <= 0 else f'{duration_sec:.2f}'
+    clip_name = f'{video_id}_s{start_sec:.2f}_d{dur_tag}.mp4'
     clip_path = CLIPS_DIR / clip_name
 
     if not clip_path.exists() or clip_path.stat().st_size == 0:
@@ -238,25 +242,29 @@ def ensure_clip(video_id: str, start_sec: float = 0.0, duration_sec: float = 10.
             str(start_sec),
             '-i',
             str(src_path),
-            '-t',
-            str(duration_sec),
-            '-c:v',
-            'libx264',
-            '-preset',
-            'veryfast',
-            '-crf',
-            '23',
-            '-pix_fmt',
-            'yuv420p',
-            '-c:a',
-            'aac',
-            '-b:a',
-            '128k',
-            '-movflags',
-            '+faststart',
-            str(tmp_path),
         ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+        if duration_sec > 0:
+            cmd.extend(['-t', str(duration_sec)])
+        cmd.extend(
+            [
+                '-c:v',
+                'libx264',
+                '-preset',
+                'veryfast',
+                '-crf',
+                '23',
+                '-pix_fmt',
+                'yuv420p',
+                '-c:a',
+                'aac',
+                '-b:a',
+                '128k',
+                '-movflags',
+                '+faststart',
+                str(tmp_path),
+            ]
+        )
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
         os.replace(tmp_path, clip_path)
 
     info = probe_video(clip_path)

@@ -43,6 +43,7 @@ DETECTOR_NAME = os.getenv('UNIFACE_DETECTOR', 'retinaface').strip().lower()
 RECOGNIZER_NAME = os.getenv('UNIFACE_RECOGNIZER', 'arcface').strip().lower()
 ENABLE_AGE_GENDER = os.getenv('UNIFACE_ENABLE_AGE_GENDER', 'true').strip().lower() in {'1', 'true', 'yes', 'on'}
 VERIFY_THRESHOLD = float(os.getenv('UNIFACE_VERIFY_THRESHOLD', '0.4'))
+GPU_PROVIDERS = ['CUDAExecutionProvider']
 
 DETECTOR_REGISTRY = {
     'retinaface': RetinaFace,
@@ -74,7 +75,16 @@ class UniFaceService:
         self.analyzer: FaceAnalyzer | None = None
 
     def load(self) -> None:
-        """Initialize detector, recognizer, and optional predictors."""
+        """Initialize detector, recognizer, and optional predictors on GPU only (no CPU fallback)."""
+        if hasattr(ort, 'preload_dlls'):
+            ort.preload_dlls(cuda=True, cudnn=True)
+
+        if 'CUDAExecutionProvider' not in ort.get_available_providers():
+            raise RuntimeError(
+                'CUDAExecutionProvider is not available in onnxruntime. '
+                'GPU execution is required and CPU fallback is disabled.'
+            )
+
         detector_cls = DETECTOR_REGISTRY.get(self.detector_name)
         if detector_cls is None:
             raise ValueError(
@@ -89,12 +99,46 @@ class UniFaceService:
                 f'Choose from: {", ".join(sorted(RECOGNIZER_REGISTRY))}'
             )
 
-        predictors = [AgeGender()] if self.enable_age_gender else []
+        detector = detector_cls(providers=GPU_PROVIDERS)
+        recognizer = recognizer_cls(providers=GPU_PROVIDERS)
+        predictors = [AgeGender(providers=GPU_PROVIDERS)] if self.enable_age_gender else []
+
+        self._assert_gpu_session(self.detector_name, detector)
+        self._assert_gpu_session(self.recognizer_name, recognizer)
+        for predictor in predictors:
+            self._assert_gpu_session(predictor.__class__.__name__, predictor)
+
         self.analyzer = FaceAnalyzer(
-            detector=detector_cls(),
-            recognizer=recognizer_cls(),
+            detector=detector,
+            recognizer=recognizer,
             predictors=predictors,
         )
+
+    @staticmethod
+    def _assert_gpu_session(name: str, component: Any) -> None:
+        session = getattr(component, 'session', None)
+        if session is None:
+            raise RuntimeError(f'Component {name!r} has no ONNX Runtime session.')
+        active = session.get_providers()
+        if not active or active[0] != 'CUDAExecutionProvider':
+            raise RuntimeError(
+                f'Component {name!r} initialized with providers={active}, '
+                'expected CUDAExecutionProvider (CPU fallback is disabled).'
+            )
+
+    def get_active_providers(self) -> dict[str, list[str]]:
+        """Return active ONNX Runtime providers for each loaded model."""
+        if self.analyzer is None:
+            return {}
+        providers: dict[str, list[str]] = {}
+        if getattr(self.analyzer.detector, 'session', None) is not None:
+            providers['detector'] = self.analyzer.detector.session.get_providers()
+        if self.analyzer.recognizer is not None and getattr(self.analyzer.recognizer, 'session', None) is not None:
+            providers['recognizer'] = self.analyzer.recognizer.session.get_providers()
+        for predictor in self.analyzer.predictors:
+            if getattr(predictor, 'session', None) is not None:
+                providers[predictor.__class__.__name__.lower()] = predictor.session.get_providers()
+        return providers
 
     def analyze_image(
         self,
@@ -239,7 +283,10 @@ async def health() -> dict[str, Any]:
         'recognizer': service.recognizer_name,
         'age_gender_enabled': service.enable_age_gender,
         'default_threshold': VERIFY_THRESHOLD,
+        'gpu_only': True,
+        'onnxruntime_version': ort.__version__,
         'onnxruntime_providers': ort.get_available_providers(),
+        'active_providers': service.get_active_providers(),
     }
 
 

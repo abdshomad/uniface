@@ -432,9 +432,12 @@ def process_video_feature(
         raise ValueError(f'Unsupported video feature: {feature!r}')
 
     tmp_mp4 = PROCESSED_DIR / f'.tmp_{key}.mp4'
+    tmp_err = PROCESSED_DIR / f'.tmp_{key}.ffmpeg.log'
     ffmpeg_cmd = [
         _find_ffmpeg(),
         '-y',
+        '-loglevel',
+        'error',
         '-f',
         'rawvideo',
         '-vcodec',
@@ -468,11 +471,12 @@ def process_video_feature(
         '+faststart',
         str(tmp_mp4),
     ]
+    err_fh = open(tmp_err, 'wb')
     proc = subprocess.Popen(
         ffmpeg_cmd,
         stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stderr=err_fh,
     )
 
     frames_processed = 0
@@ -660,8 +664,11 @@ def process_video_feature(
         cap.release()
         if proc.stdin is not None:
             proc.stdin.close()
-        stderr_out = proc.stderr.read().decode('utf-8', errors='replace') if proc.stderr else ''
         rc = proc.wait()
+        err_fh.close()
+        stderr_out = tmp_err.read_text(encoding='utf-8', errors='replace') if tmp_err.exists() else ''
+        if tmp_err.exists():
+            tmp_err.unlink()
         if rc != 0:
             if tmp_mp4.exists():
                 tmp_mp4.unlink()

@@ -155,6 +155,34 @@
       display: flex;
       flex-direction: column;
     }
+    .video-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+    }
+    .video-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      background: rgba(11, 17, 32, 0.78);
+      z-index: 2;
+      padding: 1rem;
+      text-align: center;
+    }
+    .video-overlay .btn {
+      padding: 0.65rem 1.25rem;
+      font-size: 0.95rem;
+      box-shadow: 0 4px 18px rgba(56, 189, 248, 0.35);
+    }
+    .video-overlay span {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
     .video-title {
       padding: 0.45rem 0.75rem;
       font-size: 0.82rem;
@@ -289,7 +317,7 @@
       <div class="source-row" id="featOptions"></div>
 
       <div class="controls-bar">
-        <button class="btn" id="runFeatBtn" type="button">Run Feature on Video</button>
+        <button class="btn" id="runFeatBtn" type="button">▶ Run Face Detection</button>
         <button class="btn btn-secondary" id="syncPlayBtn" type="button" disabled>Play Both</button>
         <button class="btn btn-secondary" id="syncRestartBtn" type="button" disabled>Restart Both</button>
         <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;margin-left:auto;">
@@ -303,14 +331,22 @@
             <span>Original Video</span>
             <span id="origInfo">Click video to play/pause</span>
           </div>
-          <video id="origVideo" controls playsinline preload="metadata"></video>
+          <div class="video-stage">
+            <video id="origVideo" controls playsinline preload="metadata"></video>
+          </div>
         </div>
         <div class="video-box">
           <div class="video-title">
             <span id="procLabel">Processed / Detection</span>
-            <span id="procInfo">Click "Run Feature"</span>
+            <span id="procInfo">Not processed yet</span>
           </div>
-          <video id="procVideo" controls muted playsinline preload="metadata"></video>
+          <div class="video-stage">
+            <video id="procVideo" controls muted playsinline preload="metadata"></video>
+            <div id="procOverlay" class="video-overlay">
+              <button class="btn" id="procOverlayBtn" type="button">▶ Run Face Detection</button>
+              <span id="procOverlayHint">Processes the selected clip on CUDA GPU (cached after first run)</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -503,7 +539,11 @@
       document.getElementById('featTitle').textContent = cfg.title;
       document.getElementById('featDesc').textContent = cfg.desc;
       document.getElementById('procLabel').textContent = `Processed — ${cfg.title}`;
-      document.getElementById('procInfo').textContent = 'Click "Run Feature"';
+      document.getElementById('procInfo').textContent = 'Not processed yet';
+      document.getElementById('runFeatBtn').textContent = `▶ Run ${cfg.title}`;
+      document.getElementById('procOverlayBtn').textContent = `▶ Run ${cfg.title}`;
+      document.getElementById('procOverlayHint').textContent = 'Processes the selected clip on CUDA GPU (cached after first run)';
+      document.getElementById('procOverlay').classList.remove('hidden');
       procVideo.removeAttribute('src');
       procVideo.load();
       setStatus('warn', 'Ready');
@@ -631,10 +671,19 @@
       await ensureOriginalClip();
     });
 
-    document.getElementById('runFeatBtn').addEventListener('click', async () => {
-      if (!currentVideoId) return;
+    async function runCurrentFeature() {
+      if (!currentVideoId) {
+        setStatus('err', 'No video loaded');
+        featOut.textContent = 'Please wait for the YouTube video to finish loading, or click "Load Video".';
+        return;
+      }
       const btn = document.getElementById('runFeatBtn');
+      const overlayBtn = document.getElementById('procOverlayBtn');
+      const overlay = document.getElementById('procOverlay');
+      const overlayHint = document.getElementById('procOverlayHint');
       btn.disabled = true;
+      overlayBtn.disabled = true;
+      overlayHint.textContent = `Running ${FEATURES[currentFeature].title} on CUDA GPU...`;
       setStatus('warn', 'Processing on GPU...');
       featOut.textContent = `Running ${currentFeature} on GPU... (first run caches MP4 on disk)`;
       const payload = {
@@ -659,6 +708,7 @@
         procVideo.src = `${data.processed_url}?t=${Date.now()}`;
         origVideo.load();
         procVideo.load();
+        overlay.classList.add('hidden');
         syncPlayBtn.disabled = false;
         syncRestartBtn.disabled = false;
         document.getElementById('procInfo').textContent = `${data.cached ? 'Cached' : `${data.processing_sec}s (${data.processing_fps} fps)`} — click to play`;
@@ -666,11 +716,16 @@
         featOut.textContent = JSON.stringify(data, null, 2);
       } catch (err) {
         setStatus('err', 'Error');
+        overlayHint.textContent = `Error: ${err.message}`;
         featOut.textContent = String(err);
       } finally {
         btn.disabled = false;
+        overlayBtn.disabled = false;
       }
-    });
+    }
+
+    document.getElementById('runFeatBtn').addEventListener('click', runCurrentFeature);
+    document.getElementById('procOverlayBtn').addEventListener('click', runCurrentFeature);
 
     // Initial boot: load default video list & original clip
     (async () => {
